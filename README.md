@@ -14,6 +14,8 @@ Berbeda dari DroidFish yang berupa aplikasi penuh, aplikasi ini fokus pada satu 
   (dihitung oleh library `chesslib`) yang diterima. Promosi otomatis menjadi ratu.
 - Analisa Stockfish real-time: skor (dalam pion / mat), depth, jumlah node, dan
   baris principal variation (PV).
+- **Panah langkah terbaik** digambar langsung di papan setelah engine selesai
+  menghitung.
 - Tempel **FEN** dari clipboard (mis. dari chess.com/lichess) lalu analisa posisi itu.
 - Salin FEN posisi saat ini, balik papan, reset ke posisi awal, minimize, dan tutup.
 - Pengaturan depth, jumlah thread, dan ukuran hash tabel.
@@ -23,12 +25,19 @@ Berbeda dari DroidFish yang berupa aplikasi penuh, aplikasi ini fokus pada satu 
 
 - Android Studio (JDK 17+) atau Gradle 8.7 + Android SDK 34.
 - Perangkat Android 8.0+ (minSdk 26), **arm64-v8a** (hampir semua HP modern).
-- Binary **Stockfish untuk Android** (lihat bagian berikut). Binary Stockfish desktop
-  (x86/x86_64 Windows/Linux) **tidak bisa** dipakai di HP.
+- **Engine sudah dibundel**: Stockfish 11 arm64 ada di
+  `app/src/main/jniLibs/arm64-v8a/libstockfish.so` (lihat `third_party/stockfish/`).
+  Build langsung jalan tanpa langkah tambahan.
 
-## Menambahkan engine Stockfish (penting)
+## APK siap install
 
-Android 10+ melarang mengeksekusi file yang bisa ditulis aplikasi (aturan W^X).
+`dist/StockfishOverlay-arm64-debug.apk` sudah berisi engine dan bisa langsung
+dipasang (sideload). Lihat `dist/README.md`.
+
+## Mengganti / memperbarui engine (opsional)
+
+Bagian ini hanya perlu jika Anda ingin memakai binary Stockfish lain (mis. versi
+yang lebih baru). Android 10+ melarang mengeksekusi file yang bisa ditulis aplikasi (aturan W^X).
 Karena itu engine harus ikut dipaketkan di dalam APK sebagai "native library", lalu
 dijalankan dari folder native library yang read-only.
 
@@ -40,9 +49,10 @@ Cara pakainya:
      ```bash
      unzip -o droidfish.apk 'lib/arm64-v8a/*' -d extracted
      ```
-   - Build sendiri dengan Android NDK. Contoh resep build yang reproducible:
-     <https://github.com/cabinroomstudio/stockfish-android-build> (Stockfish 11,
-     GPLv3). Hasil build dinamai `libstockfish.so`.
+   - Build sendiri dengan Android NDK. Resep yang dipakai project ini ada di
+     `third_party/stockfish/` (Stockfish 11, GPLv3), atau lihat
+     <https://github.com/cabinroomstudio/stockfish-android-build>. Hasil build
+     dinamai `libstockfish.so`.
 2. Salin ke project dengan nama **`libstockfish.so`**:
    ```bash
    tools/install-stockfish.sh /path/ke/libstockfish.so arm64-v8a
@@ -89,17 +99,19 @@ app/src/main/java/com/openhands/stockfishoverlay/
 ├── Prefs.kt                   # penyimpanan pengaturan
 ├── engine/UciEngine.kt        # proses engine + protokol UCI (stdin/stdout)
 ├── engine/EngineInfo.kt       # parser baris "info ... pv ..."
-└── ui/ChessBoardView.kt       # papan catur + interaksi langkah legal
-app/src/main/jniLibs/<abi>/libstockfish.so   # engine (Anda tambahkan sendiri)
+└── ui/ChessBoardView.kt       # papan catur, interaksi langkah legal, panah best move
+app/src/main/jniLibs/arm64-v8a/libstockfish.so   # engine Stockfish 11 (dibundel)
+third_party/stockfish/       # source + resep build + lisensi GPLv3 engine
+dist/                        # APK siap install
 ```
 
 ## Lisensi
 
 - Kode aplikasi ini: bebas Anda gunakan/modifikasi.
 - `chesslib` (com.github.bhlangonijr:chesslib): Apache License 2.0.
-- **Stockfish: GPLv3.** Jika Anda mendistribusikan APK yang berisi binary Stockfish,
-  keseluruhan distribusi harus mematuhi GPLv3 (sertakan source/penawaran source).
-  Untuk pemakaian pribadi tidak ada masalah.
+- **Stockfish: GPLv3.** APK ini berisi binary Stockfish. Corresponding Source
+  (source resmi Stockfish 11 + resep build) ada di `third_party/stockfish/`.
+  Jika Anda mendistribusikan APK, patuhi GPLv3. Untuk pemakaian pribadi aman.
 
 ## Troubleshooting
 

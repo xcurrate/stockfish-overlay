@@ -21,6 +21,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
+import com.github.bhlangonijr.chesslib.Square
 import com.openhands.stockfishoverlay.engine.EngineInfo
 import com.openhands.stockfishoverlay.engine.UciEngine
 import com.openhands.stockfishoverlay.ui.ChessBoardView
@@ -60,6 +61,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var analyzing = false
     private var pendingAnalyze = false
     private var minimized = false
+    private var analyzedFen: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -260,9 +262,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     private fun doAnalyze() {
         val board = boardView ?: return
+        val fen = board.currentFen()
+        analyzedFen = fen
+        board.clearBestMove()
         applyOptions()
         engine.newGame()
-        engine.setPosition(board.currentFen())
+        engine.setPosition(fen)
         engine.goDepth(Prefs.depth(this))
         analyzing = true
         updateAnalyzeButton()
@@ -275,6 +280,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         if (Prefs.autoAnalyze(this)) {
             analyzeNow()
         } else {
+            if (analyzing) engine.stop()
             analyzing = false
             updateAnalyzeButton()
             updateStatus(getString(R.string.status_idle))
@@ -308,7 +314,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     override fun onBestMove(move: String) {
         analyzing = false
         updateAnalyzeButton()
-        if (move.isNotEmpty() && move != "(none)") {
+        val board = boardView
+        if (move.isNotEmpty() && move != "(none)" && board != null && analyzedFen == board.currentFen()) {
+            applyBestMove(move)
             updateStatus("Langkah terbaik: $move")
         } else {
             updateStatus(getString(R.string.status_idle))
@@ -316,6 +324,16 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         if (pendingAnalyze) {
             pendingAnalyze = false
             doAnalyze()
+        }
+    }
+
+    private fun applyBestMove(uci: String) {
+        if (uci.length < 4) return
+        try {
+            val from = Square.valueOf(uci.substring(0, 2).uppercase(Locale.US))
+            val to = Square.valueOf(uci.substring(2, 4).uppercase(Locale.US))
+            boardView?.setBestMove(from, to)
+        } catch (_: Throwable) {
         }
     }
 
@@ -329,6 +347,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         engineReady = false
         configured = false
         analyzing = false
+        boardView?.clearBestMove()
         updateAnalyzeButton()
         if (rootView != null) {
             updateStatus(getString(R.string.status_engine_missing))

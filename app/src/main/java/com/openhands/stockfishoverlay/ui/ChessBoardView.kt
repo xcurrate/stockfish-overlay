@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
@@ -15,6 +16,7 @@ import com.github.bhlangonijr.chesslib.Rank
 import com.github.bhlangonijr.chesslib.Side
 import com.github.bhlangonijr.chesslib.Square
 import com.github.bhlangonijr.chesslib.move.Move
+import kotlin.math.sqrt
 
 /**
  * Draws a chess board from a chesslib [Board] and lets the user move pieces by tapping.
@@ -41,6 +43,8 @@ class ChessBoardView @JvmOverloads constructor(
     private var selected: Square? = null
     private var targets: List<Move> = emptyList()
     private var lastMove: Move? = null
+    private var bestFrom: Square? = null
+    private var bestTo: Square? = null
 
     private val squarePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -52,6 +56,15 @@ class ChessBoardView @JvmOverloads constructor(
     private val coordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
+    }
+    private val arrowLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = Color.parseColor("#CC00C853")
+    }
+    private val arrowHead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#CC00C853")
     }
 
     private val lightColor = Color.parseColor("#E8D5B0")
@@ -77,7 +90,7 @@ class ChessBoardView @JvmOverloads constructor(
             board.loadFromFen(fen.trim())
             clearSelection()
             lastMove = null
-            invalidate()
+            clearBestMove()
             onPositionChanged?.invoke(board)
             true
         } catch (t: Throwable) {
@@ -89,7 +102,7 @@ class ChessBoardView @JvmOverloads constructor(
         board.loadFromFen(START_FEN)
         clearSelection()
         lastMove = null
-        invalidate()
+        clearBestMove()
         onPositionChanged?.invoke(board)
     }
 
@@ -98,11 +111,23 @@ class ChessBoardView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setBestMove(from: Square, to: Square) {
+        bestFrom = from
+        bestTo = to
+        invalidate()
+    }
+
+    fun clearBestMove() {
+        bestFrom = null
+        bestTo = null
+        invalidate()
+    }
+
     fun undo() {
         if (board.undoMove() != null) {
             clearSelection()
             lastMove = null
-            invalidate()
+            clearBestMove()
             onPositionChanged?.invoke(board)
         }
     }
@@ -171,6 +196,44 @@ class ChessBoardView @JvmOverloads constructor(
         }
 
         drawCoordinates(canvas, originX, originY, cell)
+        drawBestMoveArrow(canvas, originX, originY, cell)
+    }
+
+    private fun drawBestMoveArrow(canvas: Canvas, originX: Float, originY: Float, cell: Float) {
+        val from = bestFrom ?: return
+        val to = bestTo ?: return
+        val (fromCol, fromRow) = cellForSquare(from)
+        val (toCol, toRow) = cellForSquare(to)
+        val startX = originX + fromCol * cell + cell / 2f
+        val startY = originY + fromRow * cell + cell / 2f
+        val endX = originX + toCol * cell + cell / 2f
+        val endY = originY + toRow * cell + cell / 2f
+
+        val dx = endX - startX
+        val dy = endY - startY
+        val length = sqrt(dx * dx + dy * dy)
+        if (length < 1f) return
+        val ux = dx / length
+        val uy = dy / length
+
+        val headLength = cell * 0.40f
+        val headHalfWidth = cell * 0.26f
+        val shaftStartX = startX + ux * cell * 0.16f
+        val shaftStartY = startY + uy * cell * 0.16f
+        val baseX = endX - ux * headLength
+        val baseY = endY - uy * headLength
+
+        arrowLine.strokeWidth = cell * 0.13f
+        canvas.drawLine(shaftStartX, shaftStartY, baseX, baseY, arrowLine)
+
+        val perpX = -uy
+        val perpY = ux
+        val head = Path()
+        head.moveTo(endX, endY)
+        head.lineTo(baseX + perpX * headHalfWidth, baseY + perpY * headHalfWidth)
+        head.lineTo(baseX - perpX * headHalfWidth, baseY - perpY * headHalfWidth)
+        head.close()
+        canvas.drawPath(head, arrowHead)
     }
 
     private fun drawCoordinates(canvas: Canvas, originX: Float, originY: Float, cell: Float) {
@@ -234,7 +297,7 @@ class ChessBoardView @JvmOverloads constructor(
         if (board.doMove(move)) {
             lastMove = move
             clearSelection()
-            invalidate()
+            clearBestMove()
             onPositionChanged?.invoke(board)
         }
     }
@@ -256,6 +319,12 @@ class ChessBoardView @JvmOverloads constructor(
         val rankIndex = if (flipped) row else 7 - row
         val fileIndex = if (flipped) 7 - col else col
         return Square.encode(Rank.values()[rankIndex], File.values()[fileIndex])
+    }
+
+    private fun cellForSquare(square: Square): Pair<Int, Int> {
+        val rank = rankIndex(square)
+        val file = fileIndex(square)
+        return if (flipped) Pair(7 - file, rank) else Pair(file, 7 - rank)
     }
 
     private fun rankIndex(square: Square): Int = square.getRank().ordinal
