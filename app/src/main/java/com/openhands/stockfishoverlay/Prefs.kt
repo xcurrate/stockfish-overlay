@@ -1,0 +1,36 @@
+package com.openhands.stockfishoverlay
+
+import android.content.Context
+
+object Prefs {
+    private const val NAME = "stockfish_overlay_prefs"
+
+    private const val KEY_DEPTH = "depth"
+    private const val KEY_THREADS = "threads"
+    private const val KEY_HASH = "hash"
+    private const val KEY_AUTO = "auto"
+
+    const val MIN_DEPTH = 5
+    const val MAX_DEPTH = 30
+    const val MAX_THREADS = 8
+
+    val HASH_STEPS = intArrayOf(16, 32, 64, 128, 256, 512, 1024)
+
+    fun depth(c: Context): Int = sp(c).getInt(KEY_DEPTH, 18).coerceIn(MIN_DEPTH, MAX_DEPTH)
+
+    fun threads(c: Context): Int = sp(c).getInt(KEY_THREADS, 2).coerceIn(1, MAX_THREADS)
+
+    fun hash(c: Context): Int = sp(c).getInt(KEY_HASH, 128)
+
+    fun autoAnalyze(c: Context): Boolean = sp(c).getBoolean(KEY_AUTO, true)
+
+    fun setDepth(c: Context, v: Int) = sp(c).edit().putInt(KEY_DEPTH, v).apply()
+
+    fun setThreads(c: Context, v: Int) = sp(c).edit().putInt(KEY_THREADS, v).apply()
+
+    fun setHash(c: Context, v: Int) = sp(c).edit().putInt(KEY_HASH, v).apply()
+
+    fun setAutoAnalyze(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_AUTO, v).apply()
+
+    private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+}

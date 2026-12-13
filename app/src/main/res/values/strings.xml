@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stockfish Overlay</string>
+
+    <string name="main_title">Stockfish Overlay</string>
+    <string name="main_subtitle">Papan catur melayang + analisa Stockfish di atas aplikasi lain.</string>
+
+    <string name="engine_status_label">Status engine</string>
+    <string name="show_overlay">Tampilkan jendela melayang</string>
+    <string name="hide_overlay">Sembunyikan jendela</string>
+    <string name="open_permission_settings">Buka pengaturan izin</string>
+
+    <string name="settings_title">Pengaturan analisa</string>
+    <string name="depth_label">Kedalaman (depth): %1$d</string>
+    <string name="threads_label">Thread: %1$d</string>
+    <string name="hash_label">Hash: %1$d MB</string>
+    <string name="auto_analyze">Analisa otomatis setiap posisi berubah</string>
+
+    <string name="overlay_title">Stockfish</string>
+    <string name="btn_flip">Balik</string>
+    <string name="btn_reset">Reset</string>
+    <string name="btn_paste">Tempel FEN</string>
+    <string name="btn_copy">Salin FEN</string>
+    <string name="btn_analyze">Analisa</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_minimize">–</string>
+    <string name="btn_close">✕</string>
+    <string name="drag_handle">⠿</string>
+    <string name="eval_line">%1$s   depth %2$d   %3$s nodes</string>
+    <string name="engine_hint">Engine: letakkan binary Stockfish Android (arm64-v8a) sebagai app/src/main/jniLibs/arm64-v8a/libstockfish.so lalu build ulang. Lihat README untuk detail.</string>
+
+    <string name="status_engine_missing">Engine belum terpasang</string>
+    <string name="status_engine_ready">Engine siap</string>
+    <string name="status_thinking">Berpikir…</string>
+    <string name="status_idle">Siap menganalisa</string>
+    <string name="toast_no_overlay_permission">Izin \"Tampil di atas aplikasi lain\" belum diberikan.</string>
+    <string name="toast_clipboard_empty">Clipboard tidak berisi FEN yang valid.</string>
+    <string name="toast_fen_copied">FEN disalin ke clipboard.</string>
+    <string name="notification_title">Stockfish Overlay aktif</string>
+    <string name="notification_text">Ketuk untuk membuka pengaturan.</string>
+    <string name="notif_channel_name">Jendela melayang</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#2E7D32</color>
+    <color name="primary_dark">#1B5E20</color>
+    <color name="accent">#43A047</color>
+    <color name="overlay_bg">#F2202024</color>
+    <color name="overlay_stroke">#40FFFFFF</color>
+    <color name="overlay_text">#ECECEC</color>
+    <color name="overlay_text_dim">#9E9E9E</color>
+</resources>
