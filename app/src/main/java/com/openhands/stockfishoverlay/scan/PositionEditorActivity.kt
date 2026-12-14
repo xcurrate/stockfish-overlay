@@ -1,0 +1,248 @@
+package com.openhands.stockfishoverlay.scan
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import com.github.bhlangonijr.chesslib.Board
+import com.openhands.stockfishoverlay.FloatingWindowService
+import com.openhands.stockfishoverlay.R
+import com.openhands.stockfishoverlay.ui.BoardSetupView
+
+/**
+ * Manual digitizer: the captured board image is a reference, while the user assigns
+ * pieces to the 8x8 overlay. The resulting FEN is sent to the floating overlay.
+ */
+class PositionEditorActivity : Activity() {
+
+    companion object {
+        const val EXTRA_IMAGE_PATH = "image_path"
+    }
+
+    private lateinit var boardView: BoardSetupView
+    private lateinit var tvFen: TextView
+    private lateinit var etEnPassant: EditText
+    private lateinit var cbK: CheckBox
+    private lateinit var cbQ: CheckBox
+    private lateinit var cbk: CheckBox
+    private lateinit var cbq: CheckBox
+    private lateinit var btnSide: Button
+
+    private val paletteViews = mutableListOf<TextView>()
+    private var selectedPalette: TextView? = null
+    private var whiteToMove = true
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_position_editor)
+
+        boardView = findViewById(R.id.boardSetup)
+        tvFen = findViewById(R.id.tvFen)
+        etEnPassant = findViewById(R.id.etEnPassant)
+        cbK = findViewById(R.id.cbK)
+        cbQ = findViewById(R.id.cbQ)
+        cbk = findViewById(R.id.cbk)
+        cbq = findViewById(R.id.cbq)
+        btnSide = findViewById(R.id.btnSide)
+
+        val path = intent.getStringExtra(EXTRA_IMAGE_PATH)
+        val bitmap = path?.let { BitmapFactory.decodeFile(it) }
+        if (bitmap == null) {
+            Toast.makeText(this, R.string.scan_capture_failed, Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        boardView.setBitmap(bitmap)
+        boardView.onChanged = { updateFen() }
+
+        setupPalette()
+        updateSideButton()
+        updateFen()
+
+        btnSide.setOnClickListener {
+            whiteToMove = !whiteToMove
+            updateSideButton()
+            updateFen()
+        }
+        cbK.setOnCheckedChangeListener { _, _ -> updateFen() }
+        cbQ.setOnCheckedChangeListener { _, _ -> updateFen() }
+        cbk.setOnCheckedChangeListener { _, _ -> updateFen() }
+        cbq.setOnCheckedChangeListener { _, _ -> updateFen() }
+        etEnPassant.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = updateFen()
+        })
+
+        findViewById<Button>(R.id.btnRotate).setOnClickListener {
+            boardView.setRotated(!boardView.isRotated())
+        }
+        findViewById<Button>(R.id.btnStart).setOnClickListener {
+            boardView.setInitialPosition()
+        }
+        findViewById<Button>(R.id.btnClear).setOnClickListener {
+            boardView.clearBoard()
+        }
+        findViewById<Button>(R.id.btnValidate).setOnClickListener {
+            val error = validatePosition()
+            val message = if (error == null) {
+                getString(R.string.fen_valid)
+            } else {
+                getString(R.string.fen_invalid, error)
+            }
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.btnAnalyze).setOnClickListener { sendFen() }
+        findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
+    }
+
+    private fun setupPalette() {
+        val container = findViewById<LinearLayout>(R.id.palette)
+        for (piece in "KQRBNPkqrbnp") {
+            addPaletteItem(container, piece, glyphFor(piece))
+        }
+        addEraseItem(container)
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun addPaletteItem(container: LinearLayout, piece: Char, glyph: String) {
+        val view = TextView(this).apply {
+            text = glyph
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+            background = getDrawable(R.drawable.bg_palette)
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                marginEnd = dp(4)
+            }
+        }
+        view.setOnClickListener {
+            boardView.setCurrentPiece(piece)
+            markSelected(view)
+            boardView.selectedCell()?.let { boardView.setPieceAt(it, piece) }
+        }
+        container.addView(view)
+        paletteViews.add(view)
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun addEraseItem(container: LinearLayout) {
+        val view = TextView(this).apply {
+            text = getString(R.string.palette_empty)
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#FFD32F2F"))
+            background = getDrawable(R.drawable.bg_palette)
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                marginStart = dp(6)
+            }
+        }
+        view.setOnClickListener {
+            boardView.setEraseMode()
+            markSelected(view)
+            boardView.selectedCell()?.let { boardView.setPieceAt(it, null) }
+        }
+        container.addView(view)
+        paletteViews.add(view)
+    }
+
+    private fun markSelected(view: TextView) {
+        selectedPalette?.isSelected = false
+        selectedPalette = view
+        view.isSelected = true
+    }
+
+    private fun updateSideButton() {
+        btnSide.text = getString(if (whiteToMove) R.string.side_white else R.string.side_black)
+    }
+
+    private fun updateFen() {
+        tvFen.text = buildFen()
+    }
+
+    private fun buildFen(): String {
+        return FenBuilder.toFen(
+            boardView.getSquares(),
+            whiteToMove,
+            castlingString(),
+            etEnPassant.text.toString(),
+        )
+    }
+
+    private fun castlingString(): String = buildString {
+        if (cbK.isChecked) append('K')
+        if (cbQ.isChecked) append('Q')
+        if (cbk.isChecked) append('k')
+        if (cbq.isChecked) append('q')
+    }
+
+    /** Returns null when valid, otherwise an error message. */
+    private fun validatePosition(): String? {
+        val squares = boardView.getSquares()
+        val castling = castlingString()
+        val enPassant = etEnPassant.text.toString()
+        val error = FenBuilder.validate(squares, castling, enPassant)
+        if (error != null) return error
+
+        val fen = FenBuilder.toFen(squares, whiteToMove, castling, enPassant)
+        return try {
+            Board().loadFromFen(fen)
+            null
+        } catch (t: Throwable) {
+            t.message ?: getString(R.string.fen_invalid_generic)
+        }
+    }
+
+    private fun sendFen() {
+        val error = validatePosition()
+        if (error != null) {
+            Toast.makeText(this, getString(R.string.fen_invalid, error), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val fen = buildFen()
+        try {
+            startForegroundService(
+                Intent(this, FloatingWindowService::class.java)
+                    .setAction(FloatingWindowService.ACTION_SET_FEN)
+                    .putExtra(FloatingWindowService.EXTRA_FEN, fen),
+            )
+            Toast.makeText(this, R.string.fen_sent, Toast.LENGTH_SHORT).show()
+            finishAffinity()
+        } catch (_: Throwable) {
+            Toast.makeText(this, R.string.fen_send_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun glyphFor(piece: Char): String = when (piece) {
+        'K' -> "\u2654"
+        'Q' -> "\u2655"
+        'R' -> "\u2656"
+        'B' -> "\u2657"
+        'N' -> "\u2658"
+        'P' -> "\u2659"
+        'k' -> "\u265A"
+        'q' -> "\u265B"
+        'r' -> "\u265C"
+        'b' -> "\u265D"
+        'n' -> "\u265E"
+        'p' -> "\u265F"
+        else -> ""
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+}

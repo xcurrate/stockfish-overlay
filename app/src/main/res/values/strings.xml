@@ -39,4 +39,41 @@
     <string name="notification_title">Stockfish Overlay aktif</string>
     <string name="notification_text">Ketuk untuk membuka pengaturan.</string>
     <string name="notif_channel_name">Jendela melayang</string>
+
+    <string name="btn_scan">Scan papan di layar</string>
+    <string name="scan_permission_denied">Izin capture layar ditolak.</string>
+    <string name="scan_capture_failed">Gagal menangkap layar.</string>
+    <string name="scan_timeout">Scan timeout. Coba lagi.</string>
+    <string name="scan_cancelled">Scan dibatalkan.</string>
+    <string name="scan_start_failed">Tidak bisa membuka scan layar.</string>
+
+    <string name="crop_title">Pilih sudut papan</string>
+    <string name="crop_hint">Geser 4 titik ke sudut papan, lalu tekan Lanjut.</string>
+    <string name="crop_invalid">Sudut papan tidak valid.</string>
+    <string name="btn_next">Lanjut</string>
+    <string name="btn_cancel">Batal</string>
+
+    <string name="editor_title">Susun posisi</string>
+    <string name="editor_hint">Pilih bidak di bawah lalu ketuk kotak. Ketuk kotak dulu untuk memilih, lalu pilih bidak.</string>
+    <string name="palette_label">Bidak:</string>
+    <string name="palette_empty">×</string>
+    <string name="btn_rotate">Putar</string>
+    <string name="btn_startpos">Posisi awal</string>
+    <string name="btn_clear">Kosongkan</string>
+    <string name="btn_validate">Validasi</string>
+    <string name="btn_analyze_fen">Analisa FEN</string>
+    <string name="side_white">Giliran: Putih</string>
+    <string name="side_black">Giliran: Hitam</string>
+    <string name="castle_k">K</string>
+    <string name="castle_q">Q</string>
+    <string name="castle_k_black">k</string>
+    <string name="castle_q_black">q</string>
+    <string name="en_passant_label">En passant:</string>
+    <string name="en_passant_hint">e3 / -</string>
+    <string name="fen_label">FEN:</string>
+    <string name="fen_valid">FEN valid.</string>
+    <string name="fen_invalid">FEN tidak valid: %1$s</string>
+    <string name="fen_invalid_generic">FEN tidak valid</string>
+    <string name="fen_sent">FEN dikirim ke overlay.</string>
+    <string name="fen_send_failed">Gagal mengirim FEN ke overlay.</string>
 </resources>

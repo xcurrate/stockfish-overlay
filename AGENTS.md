@@ -11,7 +11,7 @@ window drawn over other apps. Pure platform Android (no AndroidX UI libs) plus
 ## Build
 
 ```bash
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
 - Toolchain: Gradle 8.7, AGP 8.5.2, Kotlin 1.9.24, JDK 17+ (verified with JDK 21),
@@ -39,8 +39,9 @@ window drawn over other apps. Pure platform Android (no AndroidX UI libs) plus
 
 ## Architecture
 
-- `FloatingWindowService` is a foreground service (`specialUse` type on API 34+)
-  that owns the `WindowManager` overlay and the `UciEngine`.
+- `FloatingWindowService` is a foreground service (`specialUse` normally,
+  `specialUse|mediaProjection` while scanning) that owns the `WindowManager`
+  overlay and the `UciEngine`.
 - `UciEngine` runs the engine as a subprocess and speaks UCI over stdin/stdout.
   Callbacks arrive on a reader thread.
 - Analysis is serialized: `analyzeNow()` sets `pendingAnalyze` and sends `stop`
@@ -50,10 +51,34 @@ window drawn over other apps. Pure platform Android (no AndroidX UI libs) plus
   `setBestMove(from, to)`; the arrow is cleared on any position change.
 - `FloatingWindowService` records `analyzedFen` when it sends `go` and only draws
   the best-move arrow if that FEN still matches the board (guards stale bestmove).
+- Screen scan flow (`scan/`):
+  - `ScreenCapturePermissionActivity` is transparent and lives in a separate task
+    (`taskAffinity=com.openhands.stockfishoverlay.scan`). It requests MediaProjection
+    consent and passes resultCode/data to the service.
+  - The service hides the overlay, starts the `mediaProjection` FGS type, waits 1s
+    for the source app to redraw, captures one frame via `ScreenCapture`, and launches
+    `BoardCropActivity` with `NEW_TASK|MULTIPLE_TASK`.
+  - `CropOverlayView` exposes four draggable corners; `BoardCropActivity` warps them
+    to a 1024x1024 bitmap with `Matrix.setPolyToPoly`.
+  - `BoardSetupView` + `PositionEditorActivity` are a manual digitizer. The captured
+    image is only a reference; the 64-square array is the source of truth. `FenBuilder`
+    builds/validates the FEN including side to move, castling rights, and en passant.
+    Castling rights are dropped unless the king and rook are on their home squares.
+  - The editor sends `ACTION_SET_FEN`; the service restores the overlay and analyzes.
+    Cancel sends `ACTION_SCAN_CANCELLED`. A 5-minute service timeout restores the
+    overlay if the flow is abandoned.
+  - Scanner activities use `configChanges` and a distinct task affinity so they do
+    not bring the main app task to the front, which would break screen capture.
+  - Piece recognition is manual on purpose; no ML/TFLite model is bundled. Do not
+    claim automatic piece detection.
+- `FenBuilderTest` covers initial/empty placement, castling sanitization, en passant
+  normalization, and validation.
 - Overlay uses `FLAG_NOT_FOCUSABLE` deliberately: there is no text input inside the
-  overlay. FEN comes in via clipboard (paste/copy buttons), so no IME is needed.
+  overlay. FEN comes in via clipboard (paste/copy buttons) or the separate scan
+  editor activity, so no IME is needed in the overlay.
 
 ## Conventions
 
 - UI strings are in Indonesian (see `res/values/strings.xml`).
-- No new dependencies unless necessary; keep the app pure-platform.
+- No new dependencies unless necessary; keep the app pure-platform. JUnit is
+  test-only; the runtime remains platform + chesslib.

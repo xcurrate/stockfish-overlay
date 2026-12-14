@@ -7,4 +7,6 @@
     <color name="overlay_stroke">#40FFFFFF</color>
     <color name="overlay_text">#ECECEC</color>
     <color name="overlay_text_dim">#9E9E9E</color>
+    <color name="scan_text_dim">#555555</color>
+    <color name="scan_image_bg">#202024</color>
 </resources>

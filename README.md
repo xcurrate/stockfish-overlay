@@ -17,6 +17,9 @@ Berbeda dari DroidFish yang berupa aplikasi penuh, aplikasi ini fokus pada satu 
 - **Panah langkah terbaik** digambar langsung di papan setelah engine selesai
   menghitung.
 - Tempel **FEN** dari clipboard (mis. dari chess.com/lichess) lalu analisa posisi itu.
+- **Scan papan dari layar**: tangkap layar aplikasi catur lain, pilih 4 sudut papan,
+  lalu susun posisi di editor 8x8 dan kirim FEN-nya ke overlay. Pengenalan jenis
+  bidak masih manual; editor disediakan agar hasilnya akurat untuk berbagai gaya bidak.
 - Salin FEN posisi saat ini, balik papan, reset ke posisi awal, minimize, dan tutup.
 - Pengaturan depth, jumlah thread, dan ukuran hash tabel.
 - Analisa otomatis setiap posisi berubah (bisa dimatikan).
@@ -88,7 +91,12 @@ Atau buka folder project di Android Studio lalu **Run**.
 4. Geser jendela lewat bagian judul. Ketuk bidak lalu ketuk kotak tujuan untuk
    mengubah posisi; engine otomatis menganalisa (jika analisa otomatis aktif).
 5. Untuk posisi dari aplikasi lain: salin FEN di sana, lalu tekan **Tempel FEN**.
-6. **Analisa** menjalankan pencarian; **Stop** menghentikannya.
+6. Untuk memindai papan dari aplikasi lain: buka posisi di aplikasi catur, lalu
+   tekan **Scan papan di layar** di overlay. Izinkan capture layar (jika dialog
+   meminta memilih aplikasi, pilih aplikasi catur yang papannya ingin dipindai),
+   geser 4 titik ke sudut papan, tekan **Lanjut**, lalu susun bidak di editor.
+   Tekan **Analisa FEN** untuk mengirim posisi ke overlay.
+7. **Analisa** menjalankan pencarian; **Stop** menghentikannya.
 
 ## Struktur project
 
@@ -99,8 +107,16 @@ app/src/main/java/com/openhands/stockfishoverlay/
 ├── Prefs.kt                   # penyimpanan pengaturan
 ├── engine/UciEngine.kt        # proses engine + protokol UCI (stdin/stdout)
 ├── engine/EngineInfo.kt       # parser baris "info ... pv ..."
-└── ui/ChessBoardView.kt       # papan catur, interaksi langkah legal, panah best move
+├── scan/ScreenCapturePermissionActivity.kt  # izin MediaProjection
+├── scan/ScreenCapture.kt                    # tangkap satu frame layar
+├── scan/BoardCropActivity.kt                # pilih 4 sudut + warp perspektif
+├── scan/PositionEditorActivity.kt           # editor posisi manual + FEN
+├── scan/FenBuilder.kt                       # susun/validasi FEN
+├── ui/ChessBoardView.kt       # papan catur, interaksi langkah legal, panah best move
+├── ui/CropOverlayView.kt      # 4 titik sudut papan
+└── ui/BoardSetupView.kt       # grid 8x8 editor posisi
 app/src/main/jniLibs/arm64-v8a/libstockfish.so   # engine Stockfish 11 (dibundel)
+app/src/test/java/.../FenBuilderTest.kt          # unit test FEN (JUnit)
 third_party/stockfish/       # source + resep build + lisensi GPLv3 engine
 dist/                        # APK siap install
 ```
@@ -118,6 +134,10 @@ dist/                        # APK siap install
 - **`Engine : TIDAK ADA`** — binary belum ada di `jniLibs/<abi>/libstockfish.so`
   atau ABI tidak cocok. Cek `Build.SUPPORTED_ABIS` di layar utama.
 - **Jendela tidak muncul** — izin overlay belum aktif. Buka pengaturan izin.
+- **Scan gagal / hasil hitam** — pastikan aplikasi catur terlihat saat menekan Scan,
+  izin capture layar diberikan, dan overlay tidak menutupi papan. Coba ulangi.
+- **FEN dari scan ditolak** — pastikan tepat satu raja putih dan satu raja hitam,
+  pion tidak di baris 1/8, dan hak castling sesuai posisi raja/rook.
 - **Engine langsung mati** — binary bukan untuk Android/arm64, atau bukan ELF yang
   valid. Coba jalankan `file libstockfish.so` (harus `ELF 64-bit ... ARM aarch64`).
 - **Analisa lambat** — naikkan thread, atau turunkan depth.
