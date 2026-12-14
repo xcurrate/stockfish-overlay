@@ -80,6 +80,7 @@ object FenBuilder {
     }
 
     fun isValidCastling(castling: String): Boolean {
+        if (castling == "-") return true
         if (castling.any { it !in "KQkq" }) return false
         return castling.toSet().size == castling.length
     }

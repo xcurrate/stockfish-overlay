@@ -46,6 +46,14 @@
             android:exported="false"
             android:taskAffinity="com.openhands.stockfishoverlay.scan" />
 
+        <activity
+            android:name=".scan.PasteFenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="com.openhands.stockfishoverlay.scan"
+            android:theme="@style/Theme.StockfishOverlay.Transparent" />
+
         <service
             android:name=".FloatingWindowService"
             android:exported="false"

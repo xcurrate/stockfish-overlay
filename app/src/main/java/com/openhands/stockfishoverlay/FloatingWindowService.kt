@@ -36,6 +36,7 @@ import com.openhands.stockfishoverlay.engine.UciEngine
 import com.openhands.stockfishoverlay.scan.BoardCropActivity
 import com.openhands.stockfishoverlay.scan.BoardWarp
 import com.openhands.stockfishoverlay.scan.FenBuilder
+import com.openhands.stockfishoverlay.scan.PasteFenActivity
 import com.openhands.stockfishoverlay.scan.PieceRecognizer
 import com.openhands.stockfishoverlay.scan.PositionEditorActivity
 import com.openhands.stockfishoverlay.scan.ScreenCapture
@@ -919,12 +920,13 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     // ---------------------------------------------------------------- helpers
 
     private fun pasteFen() {
-        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)?.coerceToText(this)?.toString()
-        val board = boardView ?: return
-        if (text.isNullOrBlank() || !board.setFen(text)) {
-            toast(getString(R.string.toast_clipboard_empty))
+        try {
+            startActivity(
+                Intent(this, PasteFenActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (_: Throwable) {
+            toast(getString(R.string.toast_paste_failed))
         }
     }
 

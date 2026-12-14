@@ -86,16 +86,20 @@ class ChessBoardView @JvmOverloads constructor(
     fun whiteToMove(): Boolean = board.getSideToMove() == Side.WHITE
 
     fun setFen(fen: String): Boolean {
-        return try {
+        try {
             board.loadFromFen(fen.trim())
             clearSelection()
             lastMove = null
             clearBestMove()
-            onPositionChanged?.invoke(board)
-            true
-        } catch (t: Throwable) {
-            false
+        } catch (_: Throwable) {
+            return false
         }
+        try {
+            onPositionChanged?.invoke(board)
+        } catch (_: Throwable) {
+            // Analysis failures must not make a valid FEN look invalid.
+        }
+        return true
     }
 
     fun reset() {

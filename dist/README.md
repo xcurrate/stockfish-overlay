@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 1.3.1 (versionCode 5)
+- Versi: 1.3.2 (versionCode 6)
 - Ukuran: ~3.7 MB
-- SHA-256: `7c6dce396da579b969bf964c4a549b527922854d05bbdcd16af2b06ec707dbc4`
+- SHA-256: `9d6019519cfb248c53e2a58102d839d49835459933401ef405eec2dc4375f5f0`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install

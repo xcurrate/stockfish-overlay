@@ -1,5 +1,6 @@
 package com.openhands.stockfishoverlay.scan
 
+import com.github.bhlangonijr.chesslib.Board
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -89,5 +90,15 @@ class FenBuilderTest {
     @Test
     fun validationAcceptsBlankEnPassant() {
         assertNull(FenBuilder.validate(FenBuilder.initialPosition(), "KQkq", ""))
+    }
+
+    @Test
+    fun validationAcceptsDashCastling() {
+        assertNull(FenBuilder.validate(FenBuilder.initialPosition(), "-", "-"))
+    }
+
+    @Test
+    fun userFenLoads() {
+        Board().loadFromFen("r2q1r2/3kp3/1p1pP1Qp/pP6/Pb2n3/4B3/5PPP/2R2RK1 b - - 0 24")
     }
 }

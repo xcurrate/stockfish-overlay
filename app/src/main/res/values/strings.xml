@@ -38,6 +38,7 @@
     <string name="toast_no_overlay_permission">Izin \"Tampil di atas aplikasi lain\" belum diberikan.</string>
     <string name="toast_clipboard_empty">Clipboard tidak berisi FEN yang valid.</string>
     <string name="toast_fen_copied">FEN disalin ke clipboard.</string>
+    <string name="toast_paste_failed">Tidak bisa membuka penempel FEN.</string>
     <string name="notification_title">Stockfish Overlay aktif</string>
     <string name="notification_text">Ketuk untuk membuka pengaturan.</string>
     <string name="notif_channel_name">Jendela melayang</string>
