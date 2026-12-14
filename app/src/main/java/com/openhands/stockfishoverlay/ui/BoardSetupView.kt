@@ -26,6 +26,7 @@ class BoardSetupView @JvmOverloads constructor(
 
     private var bitmap: Bitmap? = null
     private val squares = arrayOfNulls<Char>(64)
+    private val uncertain = BooleanArray(64)
     private val boardRect = RectF()
     private val cellRectValue = RectF()
     private var cellSize = 0f
@@ -33,6 +34,16 @@ class BoardSetupView @JvmOverloads constructor(
     private var currentPiece: Char? = null
     private var eraseMode = false
     private var rotated = false
+
+    private data class Snapshot(val squares: Array<Char?>, val uncertain: BooleanArray)
+
+    private val undoStack = ArrayDeque<Snapshot>()
+    private val redoStack = ArrayDeque<Snapshot>()
+    private var suppressHistory = false
+
+    companion object {
+        private const val MAX_HISTORY = 100
+    }
 
     private val emptyBoardColor = Color.parseColor("#FFF5F5F5")
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -72,6 +83,11 @@ class BoardSetupView @JvmOverloads constructor(
         strokeWidth = dp(2f)
         color = Color.parseColor("#FF2E7D32")
     }
+    private val uncertainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2.5f)
+        color = Color.parseColor("#FFFF9800")
+    }
 
     init {
         isClickable = true
@@ -83,14 +99,32 @@ class BoardSetupView @JvmOverloads constructor(
     }
 
     fun setInitialPosition() {
+        recordHistory()
         FenBuilder.initialPosition().copyInto(squares)
+        uncertain.fill(false)
         selected = null
         invalidate()
         onChanged?.invoke()
     }
 
     fun clearBoard() {
+        recordHistory()
         squares.fill(null)
+        uncertain.fill(false)
+        selected = null
+        invalidate()
+        onChanged?.invoke()
+    }
+
+    fun setSquares(newSquares: Array<Char?>, newUncertain: BooleanArray? = null) {
+        require(newSquares.size == 64) { "Expected 64 squares" }
+        recordHistory()
+        newSquares.copyInto(squares)
+        if (newUncertain != null && newUncertain.size == 64) {
+            newUncertain.copyInto(uncertain)
+        } else {
+            uncertain.fill(false)
+        }
         selected = null
         invalidate()
         onChanged?.invoke()
@@ -106,8 +140,9 @@ class BoardSetupView @JvmOverloads constructor(
         eraseMode = true
     }
 
-    fun setRotated(value: Boolean) {
-        rotated = value
+    fun toggleRotation() {
+        rotated = !rotated
+        selected = null
         invalidate()
     }
 
@@ -115,11 +150,54 @@ class BoardSetupView @JvmOverloads constructor(
 
     fun getSquares(): Array<Char?> = squares.copyOf()
 
+    fun canUndo(): Boolean = undoStack.isNotEmpty()
+
+    fun canRedo(): Boolean = redoStack.isNotEmpty()
+
+    fun undo(): Boolean {
+        if (undoStack.isEmpty()) return false
+        val current = Snapshot(squares.copyOf(), uncertain.copyOf())
+        val target = undoStack.removeLast()
+        redoStack.addLast(current)
+        while (redoStack.size > MAX_HISTORY) redoStack.removeFirst()
+        restoreSnapshot(target)
+        return true
+    }
+
+    fun redo(): Boolean {
+        if (redoStack.isEmpty()) return false
+        val current = Snapshot(squares.copyOf(), uncertain.copyOf())
+        val target = redoStack.removeLast()
+        undoStack.addLast(current)
+        while (undoStack.size > MAX_HISTORY) undoStack.removeFirst()
+        restoreSnapshot(target)
+        return true
+    }
+
+    private fun recordHistory() {
+        if (suppressHistory) return
+        undoStack.addLast(Snapshot(squares.copyOf(), uncertain.copyOf()))
+        while (undoStack.size > MAX_HISTORY) undoStack.removeFirst()
+        redoStack.clear()
+    }
+
+    private fun restoreSnapshot(snapshot: Snapshot) {
+        suppressHistory = true
+        snapshot.squares.copyInto(squares)
+        snapshot.uncertain.copyInto(uncertain)
+        selected = null
+        suppressHistory = false
+        invalidate()
+        onChanged?.invoke()
+    }
+
     fun selectedCell(): Int? = selected
 
     fun setPieceAt(cell: Int, piece: Char?) {
         if (cell !in 0..63) return
+        recordHistory()
         squares[cell] = piece
+        uncertain[cell] = false
         selected = cell
         invalidate()
         onChanged?.invoke()
@@ -182,6 +260,19 @@ class BoardSetupView @JvmOverloads constructor(
             }
         }
 
+        val inset = dp(2f)
+        for (index in 0 until 64) {
+            if (!uncertain[index]) continue
+            val rect = cellRect(index)
+            canvas.drawRect(
+                rect.left + inset,
+                rect.top + inset,
+                rect.right - inset,
+                rect.bottom - inset,
+                uncertainPaint,
+            )
+        }
+
         canvas.drawRect(boardRect, borderPaint)
     }
 
@@ -197,6 +288,8 @@ class BoardSetupView @JvmOverloads constructor(
                 val cell = cellAt(event.x, event.y)
                 if (cell != null) {
                     selected = cell
+                    if (eraseMode || currentPiece != null || uncertain[cell]) recordHistory()
+                    uncertain[cell] = false
                     if (eraseMode) {
                         squares[cell] = null
                         onChanged?.invoke()

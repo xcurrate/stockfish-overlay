@@ -4,14 +4,11 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.Paint
 import android.os.Bundle
 import android.widget.Button
 import android.widget.Toast
 import com.openhands.stockfishoverlay.FloatingWindowService
+import com.openhands.stockfishoverlay.Prefs
 import com.openhands.stockfishoverlay.R
 import com.openhands.stockfishoverlay.ui.CropOverlayView
 import java.io.File
@@ -22,7 +19,6 @@ class BoardCropActivity : Activity() {
 
     companion object {
         const val EXTRA_IMAGE_PATH = "image_path"
-        private const val WARP_SIZE = 1024
         private const val MAX_SOURCE_DIMENSION = 2048
     }
 
@@ -69,9 +65,10 @@ class BoardCropActivity : Activity() {
             Toast.makeText(this, R.string.crop_invalid, Toast.LENGTH_SHORT).show()
             return
         }
+        saveScanCorners(bitmap, corners)
 
         val warped = try {
-            warp(bitmap, corners)
+            BoardWarp.warp(bitmap, corners)
         } catch (_: Throwable) {
             null
         }
@@ -94,25 +91,21 @@ class BoardCropActivity : Activity() {
 
         startActivity(
             Intent(this, PositionEditorActivity::class.java)
-                .putExtra(PositionEditorActivity.EXTRA_IMAGE_PATH, file.absolutePath),
+                .putExtra(PositionEditorActivity.EXTRA_IMAGE_PATH, file.absolutePath)
+                .putExtra(PositionEditorActivity.EXTRA_AUTO_RECOGNIZE, true),
         )
     }
 
-    private fun warp(bitmap: Bitmap, source: FloatArray): Bitmap? {
-        val size = WARP_SIZE.toFloat()
-        val destination = floatArrayOf(0f, 0f, size, 0f, size, size, 0f, size)
-        val matrix = Matrix()
-        if (!matrix.setPolyToPoly(source, 0, destination, 0, 4)) return null
-
-        val output = Bitmap.createBitmap(WARP_SIZE, WARP_SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        canvas.drawColor(Color.WHITE)
-        canvas.drawBitmap(
-            bitmap,
-            matrix,
-            Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
-        )
-        return output
+    private fun saveScanCorners(bitmap: Bitmap, corners: FloatArray) {
+        if (bitmap.width <= 0 || bitmap.height <= 0 || corners.size != 8) return
+        val normalized = FloatArray(8) { index ->
+            if (index % 2 == 0) {
+                corners[index] / bitmap.width
+            } else {
+                corners[index] / bitmap.height
+            }
+        }
+        Prefs.setScanCorners(this, normalized)
     }
 
     private fun cancelScan() {

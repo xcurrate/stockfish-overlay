@@ -21,6 +21,8 @@
     <string name="btn_reset">Reset</string>
     <string name="btn_paste">Tempel FEN</string>
     <string name="btn_copy">Salin FEN</string>
+    <string name="btn_undo">↶ Undo</string>
+    <string name="btn_redo">↷ Redo</string>
     <string name="btn_analyze">Analisa</string>
     <string name="btn_stop">Stop</string>
     <string name="btn_minimize">–</string>
@@ -40,7 +42,13 @@
     <string name="notification_text">Ketuk untuk membuka pengaturan.</string>
     <string name="notif_channel_name">Jendela melayang</string>
 
-    <string name="btn_scan">Scan papan di layar</string>
+    <string name="btn_scan">Scan papan</string>
+    <string name="btn_quick_scan">Scan cepat</string>
+    <string name="quick_scan_needs_calibration">Lakukan Scan papan sekali untuk kalibrasi.</string>
+    <string name="quick_scan_ok">Scan cepat: %1$d bidak, keyakinan %2$d%%</string>
+    <string name="quick_scan_review">Hasil scan perlu dicek; koreksi posisi.</string>
+    <string name="quick_scan_failed">Scan cepat gagal. Coba Scan papan.</string>
+    <string name="quick_scan_running">Mengambil gambar…</string>
     <string name="scan_permission_denied">Izin capture layar ditolak.</string>
     <string name="scan_capture_failed">Gagal menangkap layar.</string>
     <string name="scan_timeout">Scan timeout. Coba lagi.</string>
@@ -53,13 +61,17 @@
     <string name="btn_next">Lanjut</string>
     <string name="btn_cancel">Batal</string>
 
-    <string name="editor_title">Susun posisi</string>
-    <string name="editor_hint">Pilih bidak di bawah lalu ketuk kotak. Ketuk kotak dulu untuk memilih, lalu pilih bidak.</string>
+    <string name="editor_title">Susun / koreksi posisi</string>
+    <string name="editor_hint">Hasil scan otomatis sudah terisi. Kotak bergaris oranye perlu dicek. Ketuk kotak lalu pilih bidak untuk mengoreksi.</string>
     <string name="palette_label">Bidak:</string>
     <string name="palette_empty">×</string>
     <string name="btn_rotate">Putar</string>
     <string name="btn_startpos">Posisi awal</string>
     <string name="btn_clear">Kosongkan</string>
+    <string name="btn_auto">Auto</string>
+    <string name="auto_running">Mengenali bidak…</string>
+    <string name="auto_failed">Gagal mengenali bidak; isi manual.</string>
+    <string name="auto_result">Auto: %1$d bidak, keyakinan %2$d%% (%3$d kotak perlu dicek)</string>
     <string name="btn_validate">Validasi</string>
     <string name="btn_analyze_fen">Analisa FEN</string>
     <string name="side_white">Giliran: Putih</string>

@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 1.1 (versionCode 2)
-- Ukuran: ~2.0 MB
-- SHA-256: `2c5efef472649b209f86b7b5b17b3db5f479e1bdb687eea16aea505c8c840a02`
+- Versi: 1.3.1 (versionCode 5)
+- Ukuran: ~3.7 MB
+- SHA-256: `7c6dce396da579b969bf964c4a549b527922854d05bbdcd16af2b06ec707dbc4`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install
@@ -23,8 +23,13 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
 ## Catatan
 
 - Hanya untuk perangkat **arm64-v8a** (hampir semua HP modern).
-- Fitur **Scan papan di layar** meminta izin capture layar (MediaProjection) setiap
-  kali dipakai. Setelah capture, pilih 4 sudut papan dan susun bidak di editor.
+- Fitur **Scan papan di layar** memakai MediaProjection. Izin capture diminta sekali
+  per sesi; setelah kalibrasi 4 sudut, **Scan cepat** memakai sesi yang sama.
+  Bidak dikenali otomatis dengan model TFLite; kotak ragu ditandai oranye di editor.
+- Model mengenali papan dengan **putih di bawah**. Untuk papan hitam di bawah,
+  koreksi di editor.
+- **Undo/redo** tersedia di overlay dan editor koreksi; riwayat ikut membatalkan
+  hasil scan, tempel FEN, dan reset.
 - APK ini berisi Stockfish (GPLv3). Source dan resep build ada di
   `third_party/stockfish/`.
 - Untuk membangun ulang APK: `./gradlew :app:assembleDebug`.

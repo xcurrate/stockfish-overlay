@@ -88,7 +88,7 @@ object ScreenCapture {
         }
     }
 
-    private fun imageToBitmap(image: Image, width: Int, height: Int): Bitmap {
+    internal fun imageToBitmap(image: Image, width: Int, height: Int): Bitmap {
         val plane = image.planes[0]
         val pixelStride = plane.pixelStride
         val rowStride = plane.rowStride

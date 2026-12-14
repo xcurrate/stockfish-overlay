@@ -9,6 +9,7 @@ object Prefs {
     private const val KEY_THREADS = "threads"
     private const val KEY_HASH = "hash"
     private const val KEY_AUTO = "auto"
+    private const val KEY_SCAN_CORNERS = "scan_corners"
 
     const val MIN_DEPTH = 5
     const val MAX_DEPTH = 30
@@ -31,6 +32,18 @@ object Prefs {
     fun setHash(c: Context, v: Int) = sp(c).edit().putInt(KEY_HASH, v).apply()
 
     fun setAutoAnalyze(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_AUTO, v).apply()
+
+    fun scanCorners(c: Context): FloatArray? {
+        val raw = sp(c).getString(KEY_SCAN_CORNERS, null) ?: return null
+        val values = raw.split(',').mapNotNull { it.toFloatOrNull() }
+        if (values.size != 8) return null
+        return values.toFloatArray()
+    }
+
+    fun setScanCorners(c: Context, corners: FloatArray) {
+        if (corners.size != 8) return
+        sp(c).edit().putString(KEY_SCAN_CORNERS, corners.joinToString(",")).apply()
+    }
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 }

@@ -18,9 +18,19 @@ Berbeda dari DroidFish yang berupa aplikasi penuh, aplikasi ini fokus pada satu 
   menghitung.
 - Tempel **FEN** dari clipboard (mis. dari chess.com/lichess) lalu analisa posisi itu.
 - **Scan papan dari layar**: tangkap layar aplikasi catur lain, pilih 4 sudut papan,
-  lalu susun posisi di editor 8x8 dan kirim FEN-nya ke overlay. Pengenalan jenis
-  bidak masih manual; editor disediakan agar hasilnya akurat untuk berbagai gaya bidak.
+  lalu kenali bidak otomatis dengan model TFLite 13 kelas (kosong + 6 bidak putih +
+  6 bidak hitam). Kotak yang meragukan ditandai oranye dan bisa dikoreksi di editor
+  8x8 sebelum FEN dikirim ke overlay.
+- **Scan cepat**: setelah kalibrasi 4 sudut sekali, cukup ketuk **Scan cepat**
+  setiap kali lawan melangkah. Aplikasi memakai sesi MediaProjection yang sama,
+  menangkap layar, memotong papan dengan sudut tersimpan, dan mengenali posisi
+  tanpa memilih sudut lagi. Jika hasilnya kurang yakin, editor koreksi terbuka
+  otomatis dengan posisi yang sudah terisi.
+- Model mengenali papan dengan **sisi putih di bawah**. Jika aplikasi catur
+  menampilkan hitam di bawah, gunakan editor untuk mengoreksi posisi.
 - Salin FEN posisi saat ini, balik papan, reset ke posisi awal, minimize, dan tutup.
+- **Undo/redo**: batalkan atau ulangi langkah, hasil scan, tempel FEN, dan reset.
+  Tombol ↶/↷ tersedia di overlay dan di editor koreksi; riwayat disimpan per sesi.
 - Pengaturan depth, jumlah thread, dan ukuran hash tabel.
 - Analisa otomatis setiap posisi berubah (bisa dimatikan).
 
@@ -91,12 +101,16 @@ Atau buka folder project di Android Studio lalu **Run**.
 4. Geser jendela lewat bagian judul. Ketuk bidak lalu ketuk kotak tujuan untuk
    mengubah posisi; engine otomatis menganalisa (jika analisa otomatis aktif).
 5. Untuk posisi dari aplikasi lain: salin FEN di sana, lalu tekan **Tempel FEN**.
-6. Untuk memindai papan dari aplikasi lain: buka posisi di aplikasi catur, lalu
-   tekan **Scan papan di layar** di overlay. Izinkan capture layar (jika dialog
-   meminta memilih aplikasi, pilih aplikasi catur yang papannya ingin dipindai),
-   geser 4 titik ke sudut papan, tekan **Lanjut**, lalu susun bidak di editor.
-   Tekan **Analisa FEN** untuk mengirim posisi ke overlay.
-7. **Analisa** menjalankan pencarian; **Stop** menghentikannya.
+6. Kalibrasi pertama: buka posisi di aplikasi catur, lalu tekan **Scan papan** di
+   overlay. Izinkan capture layar (jika dialog meminta memilih aplikasi, pilih
+   aplikasi catur yang papannya ingin dipindai), geser 4 titik ke sudut papan,
+   tekan **Lanjut**. Editor akan terisi otomatis; koreksi kotak bergaris oranye
+   jika perlu, lalu tekan **Analisa FEN**.
+7. Setelah kalibrasi, setiap lawan selesai melangkah cukup tekan **Scan cepat**.
+   Overlay menangkap layar, memotong papan dengan sudut tersimpan, mengenali
+   posisi, lalu langsung menganalisa. Jika hasilnya meragukan, editor koreksi
+   terbuka otomatis.
+8. **Analisa** menjalankan pencarian; **Stop** menghentikannya.
 
 ## Struktur project
 
@@ -109,14 +123,19 @@ app/src/main/java/com/openhands/stockfishoverlay/
 ├── engine/EngineInfo.kt       # parser baris "info ... pv ..."
 ├── scan/ScreenCapturePermissionActivity.kt  # izin MediaProjection
 ├── scan/ScreenCapture.kt                    # tangkap satu frame layar
+├── scan/ScreenCaptureSession.kt             # sesi capture untuk Scan cepat
+├── scan/BoardWarp.kt                        # warp 4 sudut ke papan persegi
 ├── scan/BoardCropActivity.kt                # pilih 4 sudut + warp perspektif
-├── scan/PositionEditorActivity.kt           # editor posisi manual + FEN
+├── scan/PositionEditorActivity.kt           # editor posisi + auto-recognition
+├── scan/PieceRecognizer.kt                   # inferensi TFLite 13 kelas
 ├── scan/FenBuilder.kt                       # susun/validasi FEN
 ├── ui/ChessBoardView.kt       # papan catur, interaksi langkah legal, panah best move
 ├── ui/CropOverlayView.kt      # 4 titik sudut papan
 └── ui/BoardSetupView.kt       # grid 8x8 editor posisi
 app/src/main/jniLibs/arm64-v8a/libstockfish.so   # engine Stockfish 11 (dibundel)
+app/src/main/assets/chess_pieces.tflite          # model pengenal bidak
 app/src/test/java/.../FenBuilderTest.kt          # unit test FEN (JUnit)
+tools/train_piece_classifier.py                  # latih model dari set bidak Lichess/chess.com
 third_party/stockfish/       # source + resep build + lisensi GPLv3 engine
 dist/                        # APK siap install
 ```

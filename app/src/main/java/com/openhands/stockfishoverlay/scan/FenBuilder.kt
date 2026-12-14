@@ -86,7 +86,7 @@ object FenBuilder {
 
     fun isValidEnPassant(enPassant: String): Boolean {
         val value = enPassant.trim()
-        return value == "-" || value.lowercase().matches(enPassantRegex)
+        return value.isEmpty() || value == "-" || value.lowercase().matches(enPassantRegex)
     }
 
     /** Returns null when the position is sane enough for the engine, otherwise an error. */
@@ -97,20 +97,42 @@ object FenBuilder {
 
         var whiteKings = 0
         var blackKings = 0
+        var whitePieces = 0
+        var blackPieces = 0
+        var whitePawns = 0
+        var blackPawns = 0
+        var whiteKingSquare = -1
+        var blackKingSquare = -1
         for (index in squares.indices) {
             val piece = squares[index] ?: continue
             if (piece !in PIECES) return "Bidak tidak dikenal: $piece"
+            if (piece.isUpperCase()) whitePieces++ else blackPieces++
             when (piece) {
-                'K' -> whiteKings++
-                'k' -> blackKings++
-                'P', 'p' -> {
-                    val rank = index / 8
-                    if (rank == 0 || rank == 7) return "Pion tidak boleh di baris 1 atau 8"
+                'K' -> {
+                    whiteKings++
+                    whiteKingSquare = index
                 }
+                'k' -> {
+                    blackKings++
+                    blackKingSquare = index
+                }
+                'P' -> whitePawns++
+                'p' -> blackPawns++
+            }
+            if (piece == 'P' || piece == 'p') {
+                val rank = index / 8
+                if (rank == 0 || rank == 7) return "Pion tidak boleh di baris 1 atau 8"
             }
         }
         if (whiteKings != 1) return "Raja putih harus tepat satu"
         if (blackKings != 1) return "Raja hitam harus tepat satu"
+        if (whitePieces > 16) return "Bidak putih terlalu banyak"
+        if (blackPieces > 16) return "Bidak hitam terlalu banyak"
+        if (whitePawns > 8) return "Pion putih terlalu banyak"
+        if (blackPawns > 8) return "Pion hitam terlalu banyak"
+        val rankGap = kotlin.math.abs(whiteKingSquare / 8 - blackKingSquare / 8)
+        val fileGap = kotlin.math.abs(whiteKingSquare % 8 - blackKingSquare % 8)
+        if (rankGap <= 1 && fileGap <= 1) return "Raja saling berdekatan"
         return null
     }
 }

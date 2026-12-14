@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
+import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
@@ -33,8 +34,13 @@ import com.github.bhlangonijr.chesslib.Square
 import com.openhands.stockfishoverlay.engine.EngineInfo
 import com.openhands.stockfishoverlay.engine.UciEngine
 import com.openhands.stockfishoverlay.scan.BoardCropActivity
+import com.openhands.stockfishoverlay.scan.BoardWarp
+import com.openhands.stockfishoverlay.scan.FenBuilder
+import com.openhands.stockfishoverlay.scan.PieceRecognizer
+import com.openhands.stockfishoverlay.scan.PositionEditorActivity
 import com.openhands.stockfishoverlay.scan.ScreenCapture
 import com.openhands.stockfishoverlay.scan.ScreenCapturePermissionActivity
+import com.openhands.stockfishoverlay.scan.ScreenCaptureSession
 import com.openhands.stockfishoverlay.ui.ChessBoardView
 import java.io.File
 import java.io.FileOutputStream
@@ -55,6 +61,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
         const val EXTRA_FEN = "fen"
+        const val EXTRA_QUICK_SCAN = "quick_scan"
 
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 42
@@ -62,6 +69,11 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         private const val CAPTURE_DELAY_MS = 1000L
         private const val SCAN_TIMEOUT_MS = 300_000L
         private const val MAX_CAPTURE_DIMENSION = 1920
+        private const val QUICK_SCAN_DELAY_MS = 350L
+        private const val QUICK_SCAN_TIMEOUT_MS = 15_000L
+        private const val QUICK_SCAN_CONFIDENCE = 0.75f
+        private const val QUICK_SCAN_MAX_LOW = 4
+        private const val MAX_HISTORY = 200
     }
 
     private val engine = UciEngine()
@@ -84,13 +96,30 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var pendingAnalyze = false
     private var minimized = false
     private var analyzedFen: String? = null
+    private val undoStack = ArrayDeque<String>()
+    private val redoStack = ArrayDeque<String>()
+    private var currentPositionFen: String? = null
+    private var suppressHistory = false
+    private var btnUndo: TextView? = null
+    private var btnRedo: TextView? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var scanInProgress = false
     private var captureRunnable: Runnable? = null
+    private var captureSession: ScreenCaptureSession? = null
+    private var quickScanInProgress = false
+    private var quickScanRequested = false
+    private var stoppingSession = false
     private val scanTimeout = Runnable {
         if (scanInProgress) {
             scanInProgress = false
+            rootView?.visibility = View.VISIBLE
+            toast(getString(R.string.scan_timeout))
+        }
+    }
+    private val quickScanTimeout = Runnable {
+        if (quickScanInProgress) {
+            quickScanInProgress = false
             rootView?.visibility = View.VISIBLE
             toast(getString(R.string.scan_timeout))
         }
@@ -112,11 +141,25 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             }
             ACTION_CAPTURE_SCREEN -> {
                 @Suppress("DEPRECATION")
-                val data = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
-                captureScreen(intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0, data)
+                val data = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+                captureScreen(
+                    intent.getIntExtra(EXTRA_RESULT_CODE, 0),
+                    data,
+                    intent.getBooleanExtra(EXTRA_QUICK_SCAN, false),
+                )
             }
-            ACTION_SET_FEN -> applyScannedFen(intent?.getStringExtra(EXTRA_FEN))
-            ACTION_SCAN_CANCELLED -> restoreOverlayAfterScan(true)
+            ACTION_SET_FEN -> applyScannedFen(intent.getStringExtra(EXTRA_FEN))
+            ACTION_SCAN_CANCELLED -> {
+                quickScanInProgress = false
+                quickScanRequested = false
+                if (captureSession == null) {
+                    try {
+                        startInForeground(false)
+                    } catch (_: Throwable) {
+                    }
+                }
+                restoreOverlayAfterScan(true)
+            }
             else -> {
                 showOverlay()
                 ensureEngine()
@@ -129,8 +172,10 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     override fun onDestroy() {
         handler.removeCallbacks(scanTimeout)
+        handler.removeCallbacks(quickScanTimeout)
         captureRunnable?.let { handler.removeCallbacks(it) }
         scanInProgress = false
+        stopQuickScanSession(restoreOverlay = false)
         engine.quit()
         hideOverlay()
         super.onDestroy()
@@ -186,6 +231,15 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnAnalyze = view.findViewById(R.id.btnAnalyze)
         overlayBody = view.findViewById(R.id.overlayBody)
         btnMinimize = view.findViewById(R.id.btnMinimize)
+        btnUndo = view.findViewById(R.id.btnUndo)
+        btnRedo = view.findViewById(R.id.btnRedo)
+
+        currentPositionFen = boardView?.currentFen()
+        undoStack.clear()
+        redoStack.clear()
+        btnUndo?.setOnClickListener { undoPosition() }
+        btnRedo?.setOnClickListener { redoPosition() }
+        updateHistoryButtons()
 
         view.findViewById<TextView>(R.id.btnFlip).setOnClickListener { boardView?.flip() }
         view.findViewById<TextView>(R.id.btnReset).setOnClickListener { boardView?.reset() }
@@ -204,6 +258,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             }
         }
         view.findViewById<TextView>(R.id.btnScan).setOnClickListener { startScan() }
+        view.findViewById<TextView>(R.id.btnQuickScan).setOnClickListener { startQuickScan() }
 
         setUpDrag(view.findViewById(R.id.header), view, lp)
         updateAnalyzeButton()
@@ -253,6 +308,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     private fun hideOverlay() {
+        stopQuickScanSession(restoreOverlay = false)
         val view = rootView ?: return
         try {
             windowManager?.removeView(view)
@@ -267,16 +323,19 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnAnalyze = null
         overlayBody = null
         btnMinimize = null
+        btnUndo = null
+        btnRedo = null
     }
 
     // ---------------------------------------------------------------- screen scan
 
     private fun startScan() {
-        if (scanInProgress) return
+        if (scanInProgress || quickScanInProgress) return
         if (!Settings.canDrawOverlays(this)) {
             toast(getString(R.string.toast_no_overlay_permission))
             return
         }
+        stopQuickScanSession(restoreOverlay = false)
         scanInProgress = true
         handler.removeCallbacks(scanTimeout)
         handler.postDelayed(scanTimeout, SCAN_TIMEOUT_MS)
@@ -293,10 +352,14 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
     }
 
-    private fun captureScreen(resultCode: Int, data: Intent?) {
+    private fun captureScreen(resultCode: Int, data: Intent?, quickScan: Boolean) {
         if (data == null) {
             restoreOverlayAfterScan(false)
             toast(getString(R.string.scan_capture_failed))
+            return
+        }
+        if (quickScan) {
+            startQuickScanSession(resultCode, data)
             return
         }
         // Hide only after consent is granted; the overlay stays visible while the
@@ -345,6 +408,246 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
         captureRunnable = capture
         handler.postDelayed(capture, CAPTURE_DELAY_MS)
+    }
+
+    private fun startQuickScan() {
+        if (scanInProgress || quickScanInProgress) return
+        if (!Settings.canDrawOverlays(this)) {
+            toast(getString(R.string.toast_no_overlay_permission))
+            return
+        }
+        if (Prefs.scanCorners(this) == null) {
+            toast(getString(R.string.quick_scan_needs_calibration))
+            startScan()
+            return
+        }
+        if (captureSession != null) {
+            doQuickScan()
+            return
+        }
+
+        quickScanInProgress = true
+        quickScanRequested = true
+        val intent = Intent(this, ScreenCapturePermissionActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+            .putExtra(EXTRA_QUICK_SCAN, true)
+        try {
+            startActivity(intent)
+        } catch (_: Throwable) {
+            quickScanInProgress = false
+            quickScanRequested = false
+            toast(getString(R.string.scan_start_failed))
+        }
+    }
+
+    private fun startQuickScanSession(resultCode: Int, data: Intent) {
+        try {
+            startInForeground(true)
+        } catch (_: Throwable) {
+            quickScanInProgress = false
+            quickScanRequested = false
+            restoreOverlayAfterScan(false)
+            toast(getString(R.string.scan_capture_failed))
+            return
+        }
+
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        val projection = try {
+            manager.getMediaProjection(resultCode, data)
+        } catch (_: Throwable) {
+            null
+        }
+        if (projection == null) {
+            startInForeground(false)
+            quickScanInProgress = false
+            quickScanRequested = false
+            restoreOverlayAfterScan(false)
+            toast(getString(R.string.scan_capture_failed))
+            return
+        }
+        projection.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                handler.post { stopQuickScanSession() }
+            }
+        }, handler)
+
+        val metrics = realDisplayMetrics()
+        val largest = maxOf(metrics.widthPixels, metrics.heightPixels)
+        val scale = if (largest > MAX_CAPTURE_DIMENSION) {
+            MAX_CAPTURE_DIMENSION.toFloat() / largest
+        } else {
+            1f
+        }
+        val width = (metrics.widthPixels * scale).toInt().coerceAtLeast(1)
+        val height = (metrics.heightPixels * scale).toInt().coerceAtLeast(1)
+        val density = (metrics.densityDpi * scale).toInt().coerceAtLeast(1)
+        val session = try {
+            ScreenCaptureSession(projection, width, height, density, handler)
+        } catch (_: Throwable) {
+            null
+        }
+        if (session == null) {
+            try {
+                projection.stop()
+            } catch (_: Throwable) {
+            }
+            startInForeground(false)
+            quickScanInProgress = false
+            quickScanRequested = false
+            restoreOverlayAfterScan(false)
+            toast(getString(R.string.scan_capture_failed))
+            return
+        }
+
+        captureSession = session
+        quickScanRequested = false
+        quickScanInProgress = false
+        doQuickScan()
+    }
+
+    private fun doQuickScan() {
+        val session = captureSession ?: return
+        if (quickScanInProgress) return
+        quickScanInProgress = true
+        handler.removeCallbacks(quickScanTimeout)
+        handler.postDelayed(quickScanTimeout, QUICK_SCAN_TIMEOUT_MS)
+        session.discardPending()
+        rootView?.visibility = View.GONE
+        updateStatus(getString(R.string.quick_scan_running))
+        handler.postDelayed({
+            if (!quickScanInProgress) return@postDelayed
+            session.capture { bitmap -> onQuickScanCaptured(bitmap) }
+        }, QUICK_SCAN_DELAY_MS)
+    }
+
+    private fun onQuickScanCaptured(bitmap: Bitmap?) {
+        rootView?.visibility = View.VISIBLE
+        handler.removeCallbacks(quickScanTimeout)
+        quickScanInProgress = false
+        if (bitmap == null) {
+            toast(getString(R.string.quick_scan_failed))
+            return
+        }
+
+        val corners = Prefs.scanCorners(this)
+        if (corners == null) {
+            bitmap.recycle()
+            toast(getString(R.string.quick_scan_needs_calibration))
+            return
+        }
+        val points = FloatArray(8) { index ->
+            if (index % 2 == 0) {
+                corners[index] * bitmap.width
+            } else {
+                corners[index] * bitmap.height
+            }
+        }
+        val warped = try {
+            BoardWarp.warp(bitmap, points)
+        } catch (_: Throwable) {
+            null
+        }
+        bitmap.recycle()
+        if (warped == null) {
+            toast(getString(R.string.quick_scan_failed))
+            return
+        }
+
+        val file = File(cacheDir, "quick-${System.currentTimeMillis()}.png")
+        val saved = try {
+            FileOutputStream(file).use { warped.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } catch (_: Throwable) {
+            false
+        }
+        if (!saved) {
+            warped.recycle()
+            toast(getString(R.string.quick_scan_failed))
+            return
+        }
+
+        Thread {
+            var result: PieceRecognizer.Result? = null
+            try {
+                val recognizer = PieceRecognizer(this)
+                try {
+                    result = recognizer.recognize(warped)
+                } finally {
+                    recognizer.close()
+                }
+            } catch (_: Throwable) {
+            } finally {
+                warped.recycle()
+            }
+            handler.post {
+                val recognized = result
+                if (recognized == null) {
+                    toast(getString(R.string.quick_scan_failed))
+                } else {
+                    applyQuickScanResult(file, recognized)
+                }
+            }
+        }.start()
+    }
+
+    private fun applyQuickScanResult(file: File, result: PieceRecognizer.Result) {
+        val squares = result.squares
+        val uncertain = result.uncertain()
+        val rights = FenBuilder.sanitizeCastling(squares, "KQkq")
+        val error = FenBuilder.validate(squares, rights, "")
+        val confidence = result.averageConfidence
+        val low = uncertain.count { it }
+
+        if (error == null && confidence >= QUICK_SCAN_CONFIDENCE && low <= QUICK_SCAN_MAX_LOW) {
+            val fen = FenBuilder.toFen(squares, true, rights, "")
+            val board = boardView
+            if (board != null && board.setFen(fen)) {
+                val message = getString(
+                    R.string.quick_scan_ok,
+                    result.pieceCount,
+                    (confidence * 100).toInt(),
+                )
+                updateStatus(message)
+                toast(message)
+                return
+            }
+        }
+
+        toast(getString(R.string.quick_scan_review))
+        rootView?.visibility = View.GONE
+        try {
+            startActivity(
+                Intent(this, PositionEditorActivity::class.java)
+                    .putExtra(PositionEditorActivity.EXTRA_IMAGE_PATH, file.absolutePath)
+                    .putExtra(PositionEditorActivity.EXTRA_AUTO_RECOGNIZE, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+            )
+        } catch (_: Throwable) {
+            rootView?.visibility = View.VISIBLE
+            toast(getString(R.string.scan_start_failed))
+        }
+    }
+
+    private fun stopQuickScanSession(restoreOverlay: Boolean = true) {
+        if (stoppingSession) return
+        stoppingSession = true
+        handler.removeCallbacks(quickScanTimeout)
+        val wasQuickScanning = quickScanInProgress
+        quickScanInProgress = false
+        quickScanRequested = false
+        val session = captureSession
+        captureSession = null
+        try {
+            session?.close()
+        } catch (_: Throwable) {
+        }
+        try {
+            startInForeground(false)
+        } catch (_: Throwable) {
+        }
+        stoppingSession = false
+        if (restoreOverlay && wasQuickScanning && !scanInProgress) {
+            restoreOverlayAfterScan(false)
+        }
     }
 
     private fun onScreenCaptured(bitmap: Bitmap?) {
@@ -483,6 +786,18 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     private fun onPositionChanged() {
+        val fen = boardView?.currentFen() ?: return
+        if (!suppressHistory) {
+            val previous = currentPositionFen
+            if (previous != null && previous != fen) {
+                undoStack.addLast(previous)
+                while (undoStack.size > MAX_HISTORY) undoStack.removeFirst()
+                redoStack.clear()
+            }
+        }
+        currentPositionFen = fen
+        updateHistoryButtons()
+
         tvEval?.text = "—"
         tvPv?.text = ""
         if (Prefs.autoAnalyze(this)) {
@@ -493,6 +808,45 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             updateAnalyzeButton()
             updateStatus(getString(R.string.status_idle))
         }
+    }
+
+    private fun undoPosition() {
+        if (undoStack.isEmpty()) return
+        val target = undoStack.removeLast()
+        currentPositionFen?.let {
+            redoStack.addLast(it)
+            while (redoStack.size > MAX_HISTORY) redoStack.removeFirst()
+        }
+        applyHistoryPosition(target)
+    }
+
+    private fun redoPosition() {
+        if (redoStack.isEmpty()) return
+        val target = redoStack.removeLast()
+        currentPositionFen?.let {
+            undoStack.addLast(it)
+            while (undoStack.size > MAX_HISTORY) undoStack.removeFirst()
+        }
+        applyHistoryPosition(target)
+    }
+
+    private fun applyHistoryPosition(fen: String) {
+        suppressHistory = true
+        try {
+            boardView?.setFen(fen)
+        } finally {
+            suppressHistory = false
+        }
+        updateHistoryButtons()
+    }
+
+    private fun updateHistoryButtons() {
+        val canUndo = undoStack.isNotEmpty()
+        val canRedo = redoStack.isNotEmpty()
+        btnUndo?.isEnabled = canUndo
+        btnUndo?.alpha = if (canUndo) 1f else 0.4f
+        btnRedo?.isEnabled = canRedo
+        btnRedo?.alpha = if (canRedo) 1f else 0.4f
     }
 
     override fun onReady() {

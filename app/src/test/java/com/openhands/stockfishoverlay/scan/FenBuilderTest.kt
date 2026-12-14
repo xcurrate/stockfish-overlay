@@ -74,7 +74,20 @@ class FenBuilderTest {
     }
 
     @Test
+    fun validationRejectsAdjacentKings() {
+        val squares = FenBuilder.emptyPosition()
+        squares[60] = 'K'
+        squares[52] = 'k'
+        assertNotNull(FenBuilder.validate(squares, "", "-"))
+    }
+
+    @Test
     fun validationAcceptsInitialPosition() {
         assertNull(FenBuilder.validate(FenBuilder.initialPosition(), "KQkq", "-"))
+    }
+
+    @Test
+    fun validationAcceptsBlankEnPassant() {
+        assertNull(FenBuilder.validate(FenBuilder.initialPosition(), "KQkq", ""))
     }
 }

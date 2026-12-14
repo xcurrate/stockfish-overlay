@@ -21,12 +21,15 @@ class ScreenCapturePermissionActivity : Activity() {
         private const val REQUEST_CAPTURE = 1001
     }
 
+    private var quickScan = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) {
             finish()
             return
         }
+        quickScan = intent.getBooleanExtra(FloatingWindowService.EXTRA_QUICK_SCAN, false)
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
     }
@@ -41,7 +44,8 @@ class ScreenCapturePermissionActivity : Activity() {
                 Intent(this, FloatingWindowService::class.java)
                     .setAction(FloatingWindowService.ACTION_CAPTURE_SCREEN)
                     .putExtra(FloatingWindowService.EXTRA_RESULT_CODE, resultCode)
-                    .putExtra(FloatingWindowService.EXTRA_RESULT_DATA, data),
+                    .putExtra(FloatingWindowService.EXTRA_RESULT_DATA, data)
+                    .putExtra(FloatingWindowService.EXTRA_QUICK_SCAN, quickScan),
             )
         } else {
             Toast.makeText(this, R.string.scan_permission_denied, Toast.LENGTH_SHORT).show()

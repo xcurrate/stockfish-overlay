@@ -3,6 +3,7 @@ package com.openhands.stockfishoverlay.scan
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Bundle
@@ -28,6 +29,7 @@ class PositionEditorActivity : Activity() {
 
     companion object {
         const val EXTRA_IMAGE_PATH = "image_path"
+        const val EXTRA_AUTO_RECOGNIZE = "auto_recognize"
     }
 
     private lateinit var boardView: BoardSetupView
@@ -38,10 +40,18 @@ class PositionEditorActivity : Activity() {
     private lateinit var cbk: CheckBox
     private lateinit var cbq: CheckBox
     private lateinit var btnSide: Button
+    private lateinit var btnAuto: Button
+    private lateinit var btnAnalyze: Button
+    private lateinit var btnValidate: Button
+    private lateinit var btnUndoSetup: Button
+    private lateinit var btnRedoSetup: Button
+    private lateinit var tvAutoStatus: TextView
 
     private val paletteViews = mutableListOf<TextView>()
     private var selectedPalette: TextView? = null
     private var whiteToMove = true
+    private var boardBitmap: Bitmap? = null
+    private var autoRunning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +65,12 @@ class PositionEditorActivity : Activity() {
         cbk = findViewById(R.id.cbk)
         cbq = findViewById(R.id.cbq)
         btnSide = findViewById(R.id.btnSide)
+        btnAuto = findViewById(R.id.btnAuto)
+        btnAnalyze = findViewById(R.id.btnAnalyze)
+        btnValidate = findViewById(R.id.btnValidate)
+        btnUndoSetup = findViewById(R.id.btnUndoSetup)
+        btnRedoSetup = findViewById(R.id.btnRedoSetup)
+        tvAutoStatus = findViewById(R.id.tvAutoStatus)
 
         val path = intent.getStringExtra(EXTRA_IMAGE_PATH)
         val bitmap = path?.let { BitmapFactory.decodeFile(it) }
@@ -63,12 +79,17 @@ class PositionEditorActivity : Activity() {
             finish()
             return
         }
+        boardBitmap = bitmap
         boardView.setBitmap(bitmap)
-        boardView.onChanged = { updateFen() }
+        boardView.onChanged = {
+            updateFen()
+            updateUndoRedoButtons()
+        }
 
         setupPalette()
         updateSideButton()
         updateFen()
+        updateUndoRedoButtons()
 
         btnSide.setOnClickListener {
             whiteToMove = !whiteToMove
@@ -86,7 +107,7 @@ class PositionEditorActivity : Activity() {
         })
 
         findViewById<Button>(R.id.btnRotate).setOnClickListener {
-            boardView.setRotated(!boardView.isRotated())
+            boardView.toggleRotation()
         }
         findViewById<Button>(R.id.btnStart).setOnClickListener {
             boardView.setInitialPosition()
@@ -94,7 +115,16 @@ class PositionEditorActivity : Activity() {
         findViewById<Button>(R.id.btnClear).setOnClickListener {
             boardView.clearBoard()
         }
-        findViewById<Button>(R.id.btnValidate).setOnClickListener {
+        btnUndoSetup.setOnClickListener {
+            boardView.undo()
+            updateUndoRedoButtons()
+        }
+        btnRedoSetup.setOnClickListener {
+            boardView.redo()
+            updateUndoRedoButtons()
+        }
+        btnAuto.setOnClickListener { runAutoRecognition() }
+        btnValidate.setOnClickListener {
             val error = validatePosition()
             val message = if (error == null) {
                 getString(R.string.fen_valid)
@@ -103,8 +133,77 @@ class PositionEditorActivity : Activity() {
             }
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         }
-        findViewById<Button>(R.id.btnAnalyze).setOnClickListener { sendFen() }
+        btnAnalyze.setOnClickListener { sendFen() }
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
+
+        if (intent.getBooleanExtra(EXTRA_AUTO_RECOGNIZE, true)) {
+            runAutoRecognition()
+        }
+    }
+
+    private fun runAutoRecognition() {
+        if (autoRunning) return
+        val bitmap = boardBitmap ?: return
+        autoRunning = true
+        btnAuto.isEnabled = false
+        btnAnalyze.isEnabled = false
+        btnValidate.isEnabled = false
+        tvAutoStatus.text = getString(R.string.auto_running)
+
+        Thread {
+            var result: PieceRecognizer.Result? = null
+            var failure: Throwable? = null
+            try {
+                val recognizer = PieceRecognizer(this)
+                try {
+                    result = recognizer.recognize(bitmap)
+                } finally {
+                    recognizer.close()
+                }
+            } catch (t: Throwable) {
+                failure = t
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                autoRunning = false
+                btnAuto.isEnabled = true
+                btnAnalyze.isEnabled = true
+                btnValidate.isEnabled = true
+                val recognized = result
+                if (recognized == null) {
+                    tvAutoStatus.text = getString(R.string.auto_failed)
+                    Toast.makeText(
+                        this,
+                        failure?.message ?: getString(R.string.auto_failed),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                } else {
+                    applyAutoRecognition(recognized)
+                }
+            }
+        }.start()
+    }
+
+    private fun applyAutoRecognition(result: PieceRecognizer.Result) {
+        val squares = result.squares
+        val uncertain = result.uncertain()
+        boardView.setSquares(squares, uncertain)
+
+        val rights = FenBuilder.sanitizeCastling(squares, "KQkq")
+        cbK.isChecked = 'K' in rights
+        cbQ.isChecked = 'Q' in rights
+        cbk.isChecked = 'k' in rights
+        cbq.isChecked = 'q' in rights
+        updateFen()
+
+        val average = (result.averageConfidence * 100).toInt()
+        val low = uncertain.count { it }
+        tvAutoStatus.text = getString(R.string.auto_result, result.pieceCount, average, low)
+
+        val error = FenBuilder.validate(squares, rights, etEnPassant.text.toString())
+        if (error != null) {
+            tvAutoStatus.append("\n" + getString(R.string.fen_invalid, error))
+        }
     }
 
     private fun setupPalette() {
@@ -169,6 +268,13 @@ class PositionEditorActivity : Activity() {
 
     private fun updateSideButton() {
         btnSide.text = getString(if (whiteToMove) R.string.side_white else R.string.side_black)
+    }
+
+    private fun updateUndoRedoButtons() {
+        btnUndoSetup.isEnabled = boardView.canUndo()
+        btnUndoSetup.alpha = if (btnUndoSetup.isEnabled) 1f else 0.4f
+        btnRedoSetup.isEnabled = boardView.canRedo()
+        btnRedoSetup.alpha = if (btnRedoSetup.isEnabled) 1f else 0.4f
     }
 
     private fun updateFen() {
