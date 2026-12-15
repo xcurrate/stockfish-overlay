@@ -45,6 +45,7 @@ class ChessBoardView @JvmOverloads constructor(
     private var lastMove: Move? = null
     private var bestFrom: Square? = null
     private var bestTo: Square? = null
+    private var predictionArrows: List<Pair<Square, Square>> = emptyList()
 
     private val squarePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -57,15 +58,22 @@ class ChessBoardView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
+    private val bestArrowColor = Color.parseColor("#CC00C853")
     private val arrowLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = Color.parseColor("#CC00C853")
+        color = bestArrowColor
     }
     private val arrowHead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#CC00C853")
+        color = bestArrowColor
     }
+
+    private val predictionColors = intArrayOf(
+        Color.parseColor("#E500C853"),
+        Color.parseColor("#E5FF9800"),
+        Color.parseColor("#E52196F3"),
+    )
 
     private val lightColor = Color.parseColor("#E8D5B0")
     private val darkColor = Color.parseColor("#8C6A45")
@@ -116,14 +124,25 @@ class ChessBoardView @JvmOverloads constructor(
     }
 
     fun setBestMove(from: Square, to: Square) {
+        predictionArrows = emptyList()
         bestFrom = from
         bestTo = to
         invalidate()
     }
 
+    fun setPredictionArrows(arrows: List<Pair<Square, Square>>) {
+        predictionArrows = arrows.take(3)
+        bestFrom = null
+        bestTo = null
+        invalidate()
+    }
+
+    fun hasPredictionArrows(): Boolean = predictionArrows.isNotEmpty()
+
     fun clearBestMove() {
         bestFrom = null
         bestTo = null
+        predictionArrows = emptyList()
         invalidate()
     }
 
@@ -201,11 +220,42 @@ class ChessBoardView @JvmOverloads constructor(
 
         drawCoordinates(canvas, originX, originY, cell)
         drawBestMoveArrow(canvas, originX, originY, cell)
+        drawPredictionArrows(canvas, originX, originY, cell)
     }
 
     private fun drawBestMoveArrow(canvas: Canvas, originX: Float, originY: Float, cell: Float) {
         val from = bestFrom ?: return
         val to = bestTo ?: return
+        drawArrow(canvas, from, to, bestArrowColor, originX, originY, cell, 0.13f)
+    }
+
+    private fun drawPredictionArrows(canvas: Canvas, originX: Float, originY: Float, cell: Float) {
+        // Draw the last move first so the next move stays readable on top.
+        for (i in predictionArrows.indices.reversed()) {
+            val (from, to) = predictionArrows[i]
+            drawArrow(
+                canvas,
+                from,
+                to,
+                predictionColors[i % predictionColors.size],
+                originX,
+                originY,
+                cell,
+                if (i == 0) 0.13f else 0.10f,
+            )
+        }
+    }
+
+    private fun drawArrow(
+        canvas: Canvas,
+        from: Square,
+        to: Square,
+        color: Int,
+        originX: Float,
+        originY: Float,
+        cell: Float,
+        strokeFactor: Float,
+    ) {
         val (fromCol, fromRow) = cellForSquare(from)
         val (toCol, toRow) = cellForSquare(to)
         val startX = originX + fromCol * cell + cell / 2f
@@ -227,9 +277,11 @@ class ChessBoardView @JvmOverloads constructor(
         val baseX = endX - ux * headLength
         val baseY = endY - uy * headLength
 
-        arrowLine.strokeWidth = cell * 0.13f
+        arrowLine.color = color
+        arrowLine.strokeWidth = cell * strokeFactor
         canvas.drawLine(shaftStartX, shaftStartY, baseX, baseY, arrowLine)
 
+        arrowHead.color = color
         val perpX = -uy
         val perpY = ux
         val head = Path()

@@ -885,6 +885,16 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             val nodes = String.format(Locale.US, "%,d", info.nodes)
             tvEval?.text = getString(R.string.eval_line, score, info.depth, nodes)
             tvPv?.text = info.pvText()
+            val arrows = info.pv.take(3).mapNotNull { uci ->
+                if (uci.length < 4) return@mapNotNull null
+                try {
+                    Square.valueOf(uci.substring(0, 2).uppercase(Locale.US)) to
+                        Square.valueOf(uci.substring(2, 4).uppercase(Locale.US))
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            board.setPredictionArrows(arrows)
             val prediction = PredictionFormatter.format(fen, info.pv, 3)
             tvPrediction?.text = if (prediction.isEmpty()) {
                 ""
@@ -900,7 +910,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             updateAnalyzeButton()
             val board = boardView
             if (move.isNotEmpty() && move != "(none)" && board != null && analyzedFen == board.currentFen()) {
-                applyBestMove(move)
+                if (!board.hasPredictionArrows()) applyBestMove(move)
                 updateStatus("Langkah terbaik: $move")
             } else {
                 updateStatus(getString(R.string.status_idle))
