@@ -30,6 +30,11 @@
     <string name="drag_handle">⠿</string>
     <string name="eval_line">%1$s   depth %2$d   %3$s nodes</string>
     <string name="prediction_line">Prediksi 3 langkah: %1$s</string>
+    <string name="prediction_on">ON</string>
+    <string name="prediction_off">OFF</string>
+    <string name="prediction_disabled">Prediksi 3 langkah: OFF</string>
+    <string name="prediction_waiting">Prediksi 3 langkah: menunggu analisa…</string>
+    <string name="prediction_toggle_desc">Tampilkan prediksi 3 langkah</string>
     <string name="engine_hint">Engine: letakkan binary Stockfish Android (arm64-v8a) sebagai app/src/main/jniLibs/arm64-v8a/libstockfish.so lalu build ulang. Lihat README untuk detail.</string>
 
     <string name="status_engine_missing">Engine belum terpasang</string>

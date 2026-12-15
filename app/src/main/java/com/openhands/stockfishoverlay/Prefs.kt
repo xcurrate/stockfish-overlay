@@ -9,6 +9,7 @@ object Prefs {
     private const val KEY_THREADS = "threads"
     private const val KEY_HASH = "hash"
     private const val KEY_AUTO = "auto"
+    private const val KEY_PREDICTION = "prediction"
     private const val KEY_SCAN_CORNERS = "scan_corners"
 
     const val MIN_DEPTH = 5
@@ -24,6 +25,11 @@ object Prefs {
     fun hash(c: Context): Int = sp(c).getInt(KEY_HASH, 128)
 
     fun autoAnalyze(c: Context): Boolean = sp(c).getBoolean(KEY_AUTO, true)
+
+    fun predictionEnabled(c: Context): Boolean = sp(c).getBoolean(KEY_PREDICTION, true)
+
+    fun setPredictionEnabled(c: Context, v: Boolean) =
+        sp(c).edit().putBoolean(KEY_PREDICTION, v).apply()
 
     fun setDepth(c: Context, v: Int) = sp(c).edit().putInt(KEY_DEPTH, v).apply()
 

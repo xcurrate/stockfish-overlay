@@ -87,6 +87,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var tvEval: TextView? = null
     private var tvPv: TextView? = null
     private var tvPrediction: TextView? = null
+    private var btnPredictionToggle: TextView? = null
     private var tvStatus: TextView? = null
     private var btnAnalyze: TextView? = null
     private var overlayBody: View? = null
@@ -102,6 +103,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private val undoStack = ArrayDeque<String>()
     private val redoStack = ArrayDeque<String>()
     private var currentPositionFen: String? = null
+    private var lastInfo: EngineInfo? = null
     private var suppressHistory = false
     private var btnUndo: TextView? = null
     private var btnRedo: TextView? = null
@@ -231,6 +233,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvEval = view.findViewById(R.id.tvEval)
         tvPv = view.findViewById(R.id.tvPv)
         tvPrediction = view.findViewById(R.id.tvPrediction)
+        btnPredictionToggle = view.findViewById(R.id.btnPredictionToggle)
         tvStatus = view.findViewById(R.id.tvStatus)
         btnAnalyze = view.findViewById(R.id.btnAnalyze)
         overlayBody = view.findViewById(R.id.overlayBody)
@@ -239,10 +242,14 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnRedo = view.findViewById(R.id.btnRedo)
 
         currentPositionFen = boardView?.currentFen()
+        analyzedFen = null
+        lastInfo = null
         undoStack.clear()
         redoStack.clear()
         btnUndo?.setOnClickListener { undoPosition() }
         btnRedo?.setOnClickListener { redoPosition() }
+        btnPredictionToggle?.setOnClickListener { togglePrediction() }
+        updatePredictionToggle()
         updateHistoryButtons()
 
         view.findViewById<TextView>(R.id.btnFlip).setOnClickListener { boardView?.flip() }
@@ -324,6 +331,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvEval = null
         tvPv = null
         tvPrediction = null
+        btnPredictionToggle = null
         tvStatus = null
         btnAnalyze = null
         overlayBody = null
@@ -780,9 +788,16 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         val board = boardView ?: return
         val fen = board.currentFen()
         analyzedFen = fen
+        lastInfo = null
         board.clearBestMove()
         tvPv?.text = ""
-        tvPrediction?.text = ""
+        if (Prefs.predictionEnabled(this)) {
+            tvPrediction?.text = ""
+            tvPrediction?.alpha = 1f
+        } else {
+            tvPrediction?.text = getString(R.string.prediction_disabled)
+            tvPrediction?.alpha = 0.6f
+        }
         applyOptions()
         engine.newGame()
         engine.setPosition(fen)
@@ -804,11 +819,18 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
         currentPositionFen = fen
         analyzedFen = null
+        lastInfo = null
         updateHistoryButtons()
 
         tvEval?.text = "—"
         tvPv?.text = ""
-        tvPrediction?.text = ""
+        if (Prefs.predictionEnabled(this)) {
+            tvPrediction?.text = ""
+            tvPrediction?.alpha = 1f
+        } else {
+            tvPrediction?.text = getString(R.string.prediction_disabled)
+            tvPrediction?.alpha = 0.6f
+        }
         if (Prefs.autoAnalyze(this)) {
             analyzeNow()
         } else {
@@ -858,6 +880,50 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnRedo?.alpha = if (canRedo) 1f else 0.4f
     }
 
+    private fun updatePredictionToggle() {
+        val enabled = Prefs.predictionEnabled(this)
+        btnPredictionToggle?.text =
+            getString(if (enabled) R.string.prediction_on else R.string.prediction_off)
+        btnPredictionToggle?.setTextColor(
+            getColor(if (enabled) R.color.accent else R.color.overlay_text_dim),
+        )
+        if (!enabled) {
+            tvPrediction?.alpha = 0.6f
+            tvPrediction?.text = getString(R.string.prediction_disabled)
+        } else {
+            tvPrediction?.alpha = 1f
+        }
+    }
+
+    private fun togglePrediction() {
+        val enabled = !Prefs.predictionEnabled(this)
+        Prefs.setPredictionEnabled(this, enabled)
+        updatePredictionToggle()
+
+        val board = boardView ?: return
+        if (!enabled) {
+            val first = board.firstPredictionArrow()
+            if (first != null) {
+                board.setBestMove(first.first, first.second)
+            } else {
+                board.clearBestMove()
+            }
+            tvPrediction?.alpha = 0.6f
+            tvPrediction?.text = getString(R.string.prediction_disabled)
+            return
+        }
+
+        tvPrediction?.alpha = 1f
+        val info = lastInfo
+        val fen = board.currentFen()
+        if (info != null && analyzedFen == fen) {
+            renderInfo(info, board, fen)
+        } else {
+            tvPrediction?.text = getString(R.string.prediction_waiting)
+            analyzeNow()
+        }
+    }
+
     override fun onReady() {
         handler.post {
             if (!configured) {
@@ -881,26 +947,40 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             val board = boardView ?: return@post
             val fen = board.currentFen()
             if (analyzedFen != fen) return@post
-            val score = info.scoreText(board.whiteToMove())
-            val nodes = String.format(Locale.US, "%,d", info.nodes)
-            tvEval?.text = getString(R.string.eval_line, score, info.depth, nodes)
-            tvPv?.text = info.pvText()
-            val arrows = info.pv.take(3).mapNotNull { uci ->
-                if (uci.length < 4) return@mapNotNull null
-                try {
-                    Square.valueOf(uci.substring(0, 2).uppercase(Locale.US)) to
-                        Square.valueOf(uci.substring(2, 4).uppercase(Locale.US))
-                } catch (_: Throwable) {
-                    null
-                }
+            lastInfo = info
+            renderInfo(info, board, fen)
+        }
+    }
+
+    private fun renderInfo(info: EngineInfo, board: ChessBoardView, fen: String) {
+        val score = info.scoreText(board.whiteToMove())
+        val nodes = String.format(Locale.US, "%,d", info.nodes)
+        tvEval?.text = getString(R.string.eval_line, score, info.depth, nodes)
+        tvPv?.text = info.pvText()
+
+        if (!Prefs.predictionEnabled(this)) {
+            board.clearPredictionArrows()
+            tvPrediction?.alpha = 0.6f
+            tvPrediction?.text = getString(R.string.prediction_disabled)
+            return
+        }
+
+        tvPrediction?.alpha = 1f
+        val arrows = info.pv.take(3).mapNotNull { uci ->
+            if (uci.length < 4) return@mapNotNull null
+            try {
+                Square.valueOf(uci.substring(0, 2).uppercase(Locale.US)) to
+                    Square.valueOf(uci.substring(2, 4).uppercase(Locale.US))
+            } catch (_: Throwable) {
+                null
             }
-            board.setPredictionArrows(arrows)
-            val prediction = PredictionFormatter.format(fen, info.pv, 3)
-            tvPrediction?.text = if (prediction.isEmpty()) {
-                ""
-            } else {
-                getString(R.string.prediction_line, prediction)
-            }
+        }
+        board.setPredictionArrows(arrows)
+        val prediction = PredictionFormatter.format(fen, info.pv, 3)
+        tvPrediction?.text = if (prediction.isEmpty()) {
+            ""
+        } else {
+            getString(R.string.prediction_line, prediction)
         }
     }
 

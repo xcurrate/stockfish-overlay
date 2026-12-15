@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 1.5 (versionCode 8)
+- Versi: 1.6 (versionCode 9)
 - Ukuran: ~3.7 MB
-- SHA-256: `412e406c910efa4ab463a96510097b6b047503cddab61bb57f4a061deae91b31`
+- SHA-256: `860852c4a5d435ef12f30a2f93660878e5322d1e02161cc713e9394c52d5c376`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install
@@ -34,7 +34,8 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
 - **Prediksi 3 langkah** tampil dalam notasi SAN di bawah PV; prediksi mengikuti
   principal variation Stockfish dan diperbarui selama analisa berjalan.
   Tiga panah prediksi memakai warna berbeda: hijau untuk langkah 1, oranye untuk
-  langkah 2, dan biru untuk langkah 3.
+  langkah 2, dan biru untuk langkah 3. Tombol **ON/OFF** di samping baris prediksi
+  mematikan/menghidupkan prediksi; saat OFF hanya panah langkah terbaik yang tampil.
 - APK ini berisi Stockfish (GPLv3). Source dan resep build ada di
   `third_party/stockfish/`.
 - Untuk membangun ulang APK: `./gradlew :app:assembleDebug`.

@@ -139,6 +139,13 @@ class ChessBoardView @JvmOverloads constructor(
 
     fun hasPredictionArrows(): Boolean = predictionArrows.isNotEmpty()
 
+    fun firstPredictionArrow(): Pair<Square, Square>? = predictionArrows.firstOrNull()
+
+    fun clearPredictionArrows() {
+        predictionArrows = emptyList()
+        invalidate()
+    }
+
     fun clearBestMove() {
         bestFrom = null
         bestTo = null
