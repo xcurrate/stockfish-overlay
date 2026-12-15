@@ -29,6 +29,7 @@
     <string name="btn_close">✕</string>
     <string name="drag_handle">⠿</string>
     <string name="eval_line">%1$s   depth %2$d   %3$s nodes</string>
+    <string name="prediction_line">Prediksi 3 langkah: %1$s</string>
     <string name="engine_hint">Engine: letakkan binary Stockfish Android (arm64-v8a) sebagai app/src/main/jniLibs/arm64-v8a/libstockfish.so lalu build ulang. Lihat README untuk detail.</string>
 
     <string name="status_engine_missing">Engine belum terpasang</string>

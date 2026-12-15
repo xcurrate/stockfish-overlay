@@ -32,6 +32,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.github.bhlangonijr.chesslib.Square
 import com.openhands.stockfishoverlay.engine.EngineInfo
+import com.openhands.stockfishoverlay.engine.PredictionFormatter
 import com.openhands.stockfishoverlay.engine.UciEngine
 import com.openhands.stockfishoverlay.scan.BoardCropActivity
 import com.openhands.stockfishoverlay.scan.BoardWarp
@@ -85,6 +86,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var boardView: ChessBoardView? = null
     private var tvEval: TextView? = null
     private var tvPv: TextView? = null
+    private var tvPrediction: TextView? = null
     private var tvStatus: TextView? = null
     private var btnAnalyze: TextView? = null
     private var overlayBody: View? = null
@@ -228,6 +230,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
         tvEval = view.findViewById(R.id.tvEval)
         tvPv = view.findViewById(R.id.tvPv)
+        tvPrediction = view.findViewById(R.id.tvPrediction)
         tvStatus = view.findViewById(R.id.tvStatus)
         btnAnalyze = view.findViewById(R.id.btnAnalyze)
         overlayBody = view.findViewById(R.id.overlayBody)
@@ -320,6 +323,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         boardView = null
         tvEval = null
         tvPv = null
+        tvPrediction = null
         tvStatus = null
         btnAnalyze = null
         overlayBody = null
@@ -777,6 +781,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         val fen = board.currentFen()
         analyzedFen = fen
         board.clearBestMove()
+        tvPv?.text = ""
+        tvPrediction?.text = ""
         applyOptions()
         engine.newGame()
         engine.setPosition(fen)
@@ -797,10 +803,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             }
         }
         currentPositionFen = fen
+        analyzedFen = null
         updateHistoryButtons()
 
         tvEval?.text = "—"
         tvPv?.text = ""
+        tvPrediction?.text = ""
         if (Prefs.autoAnalyze(this)) {
             analyzeNow()
         } else {
@@ -851,42 +859,56 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     override fun onReady() {
-        if (!configured) {
-            configured = true
-            applyOptions()
-            engine.send("isready")
-            return
-        }
-        engineReady = true
-        updateStatus(getString(R.string.status_engine_ready))
-        if (pendingAnalyze || Prefs.autoAnalyze(this)) {
-            pendingAnalyze = false
-            doAnalyze()
+        handler.post {
+            if (!configured) {
+                configured = true
+                applyOptions()
+                engine.send("isready")
+                return@post
+            }
+            engineReady = true
+            updateStatus(getString(R.string.status_engine_ready))
+            if (pendingAnalyze || Prefs.autoAnalyze(this)) {
+                pendingAnalyze = false
+                doAnalyze()
+            }
         }
     }
 
     override fun onInfo(info: EngineInfo) {
-        if (info.multipv != 1) return
-        val board = boardView ?: return
-        val score = info.scoreText(board.whiteToMove())
-        val nodes = String.format(Locale.US, "%,d", info.nodes)
-        tvEval?.text = getString(R.string.eval_line, score, info.depth, nodes)
-        tvPv?.text = info.pvText()
+        handler.post {
+            if (info.multipv != 1) return@post
+            val board = boardView ?: return@post
+            val fen = board.currentFen()
+            if (analyzedFen != fen) return@post
+            val score = info.scoreText(board.whiteToMove())
+            val nodes = String.format(Locale.US, "%,d", info.nodes)
+            tvEval?.text = getString(R.string.eval_line, score, info.depth, nodes)
+            tvPv?.text = info.pvText()
+            val prediction = PredictionFormatter.format(fen, info.pv, 3)
+            tvPrediction?.text = if (prediction.isEmpty()) {
+                ""
+            } else {
+                getString(R.string.prediction_line, prediction)
+            }
+        }
     }
 
     override fun onBestMove(move: String) {
-        analyzing = false
-        updateAnalyzeButton()
-        val board = boardView
-        if (move.isNotEmpty() && move != "(none)" && board != null && analyzedFen == board.currentFen()) {
-            applyBestMove(move)
-            updateStatus("Langkah terbaik: $move")
-        } else {
-            updateStatus(getString(R.string.status_idle))
-        }
-        if (pendingAnalyze) {
-            pendingAnalyze = false
-            doAnalyze()
+        handler.post {
+            analyzing = false
+            updateAnalyzeButton()
+            val board = boardView
+            if (move.isNotEmpty() && move != "(none)" && board != null && analyzedFen == board.currentFen()) {
+                applyBestMove(move)
+                updateStatus("Langkah terbaik: $move")
+            } else {
+                updateStatus(getString(R.string.status_idle))
+            }
+            if (pendingAnalyze) {
+                pendingAnalyze = false
+                doAnalyze()
+            }
         }
     }
 
@@ -901,19 +923,23 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     override fun onError(message: String) {
-        updateStatus(message)
-        toast(message)
+        handler.post {
+            updateStatus(message)
+            toast(message)
+        }
     }
 
     override fun onExit() {
-        engineStarted = false
-        engineReady = false
-        configured = false
-        analyzing = false
-        boardView?.clearBestMove()
-        updateAnalyzeButton()
-        if (rootView != null) {
-            updateStatus(getString(R.string.status_engine_missing))
+        handler.post {
+            engineStarted = false
+            engineReady = false
+            configured = false
+            analyzing = false
+            boardView?.clearBestMove()
+            updateAnalyzeButton()
+            if (rootView != null) {
+                updateStatus(getString(R.string.status_engine_missing))
+            }
         }
     }
 
