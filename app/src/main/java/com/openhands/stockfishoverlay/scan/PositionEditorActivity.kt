@@ -30,6 +30,7 @@ class PositionEditorActivity : Activity() {
     companion object {
         const val EXTRA_IMAGE_PATH = "image_path"
         const val EXTRA_AUTO_RECOGNIZE = "auto_recognize"
+        const val EXTRA_WHITE_TO_MOVE = "white_to_move"
     }
 
     private lateinit var boardView: BoardSetupView
@@ -80,6 +81,7 @@ class PositionEditorActivity : Activity() {
             return
         }
         boardBitmap = bitmap
+        whiteToMove = intent.getBooleanExtra(EXTRA_WHITE_TO_MOVE, true)
         boardView.setBitmap(bitmap)
         boardView.onChanged = {
             updateFen()

@@ -67,6 +67,21 @@
             android:layout_marginTop="8dp"
             android:text="@string/open_permission_settings" />
 
+        <Button
+            android:id="@+id/btnBattery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/battery_optimization" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/battery_optimization_hint"
+            android:textColor="#777777"
+            android:textSize="11sp" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

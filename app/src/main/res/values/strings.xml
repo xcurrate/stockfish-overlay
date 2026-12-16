@@ -9,6 +9,10 @@
     <string name="show_overlay">Tampilkan jendela melayang</string>
     <string name="hide_overlay">Sembunyikan jendela</string>
     <string name="open_permission_settings">Buka pengaturan izin</string>
+    <string name="battery_optimization">Izinkan tahan di latar belakang</string>
+    <string name="battery_optimization_hint">Jika overlay masih dimatikan, aktifkan Autostart dan kunci aplikasi di daftar recent (Xiaomi/Oppo/Vivo).</string>
+    <string name="battery_optimization_done">Aplikasi sudah dikecualikan dari optimasi baterai.</string>
+    <string name="battery_optimization_failed">Tidak bisa membuka pengaturan baterai.</string>
 
     <string name="settings_title">Pengaturan analisa</string>
     <string name="depth_label">Kedalaman (depth): %1$d</string>
@@ -53,6 +57,10 @@
 
     <string name="btn_scan">Scan papan</string>
     <string name="btn_quick_scan">Scan cepat</string>
+    <string name="quick_side_white">Putih</string>
+    <string name="quick_side_black">Hitam</string>
+    <string name="quick_side_desc">Giliran untuk scan cepat</string>
+    <string name="quick_side_changed">Giliran scan cepat: %1$s</string>
     <string name="quick_scan_needs_calibration">Lakukan Scan papan sekali untuk kalibrasi.</string>
     <string name="quick_scan_ok">Scan cepat: %1$d bidak, keyakinan %2$d%%</string>
     <string name="quick_scan_review">Hasil scan perlu dicek; koreksi posisi.</string>

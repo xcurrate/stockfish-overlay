@@ -88,6 +88,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var tvPv: TextView? = null
     private var tvPrediction: TextView? = null
     private var btnPredictionToggle: TextView? = null
+    private var btnQuickSide: TextView? = null
     private var tvStatus: TextView? = null
     private var btnAnalyze: TextView? = null
     private var overlayBody: View? = null
@@ -170,7 +171,15 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                 ensureEngine()
             }
         }
-        return START_NOT_STICKY
+        return if (intent?.action == ACTION_HIDE) START_NOT_STICKY else START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (rootView == null) {
+            showOverlay()
+            ensureEngine()
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -202,6 +211,10 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
         val dm = resources.displayMetrics
         val width = minOf(dm.widthPixels - dp(24), dp(340)).coerceAtLeast(dp(220))
+        val savedX = Prefs.overlayX(this)
+        val savedY = Prefs.overlayY(this)
+        val maxX = (dm.widthPixels - width).coerceAtLeast(0)
+        val maxY = (dm.heightPixels - dp(80)).coerceAtLeast(0)
 
         val lp = WindowManager.LayoutParams(
             width,
@@ -212,8 +225,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(16)
-            y = dp(120)
+            x = if (savedX == Int.MIN_VALUE) dp(16) else savedX.coerceIn(0, maxX)
+            y = if (savedY == Int.MIN_VALUE) dp(120) else savedY.coerceIn(0, maxY)
         }
 
         try {
@@ -234,12 +247,18 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvPv = view.findViewById(R.id.tvPv)
         tvPrediction = view.findViewById(R.id.tvPrediction)
         btnPredictionToggle = view.findViewById(R.id.btnPredictionToggle)
+        btnQuickSide = view.findViewById(R.id.btnQuickSide)
         tvStatus = view.findViewById(R.id.tvStatus)
         btnAnalyze = view.findViewById(R.id.btnAnalyze)
         overlayBody = view.findViewById(R.id.overlayBody)
         btnMinimize = view.findViewById(R.id.btnMinimize)
         btnUndo = view.findViewById(R.id.btnUndo)
         btnRedo = view.findViewById(R.id.btnRedo)
+
+        minimized = Prefs.overlayMinimized(this)
+        overlayBody?.visibility = if (minimized) View.GONE else View.VISIBLE
+        btnMinimize?.text = if (minimized) "+" else getString(R.string.btn_minimize)
+        if (Prefs.overlayFlipped(this)) boardView?.flip()
 
         currentPositionFen = boardView?.currentFen()
         analyzedFen = null
@@ -249,10 +268,22 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnUndo?.setOnClickListener { undoPosition() }
         btnRedo?.setOnClickListener { redoPosition() }
         btnPredictionToggle?.setOnClickListener { togglePrediction() }
+        btnQuickSide?.setOnClickListener {
+            val white = !Prefs.quickScanWhiteToMove(this)
+            Prefs.setQuickScanWhiteToMove(this, white)
+            updateQuickSideButton()
+            toast(
+                getString(
+                    R.string.quick_side_changed,
+                    getString(if (white) R.string.quick_side_white else R.string.quick_side_black),
+                ),
+            )
+        }
         updatePredictionToggle()
+        updateQuickSideButton()
         updateHistoryButtons()
 
-        view.findViewById<TextView>(R.id.btnFlip).setOnClickListener { boardView?.flip() }
+        view.findViewById<TextView>(R.id.btnFlip).setOnClickListener { flipBoard() }
         view.findViewById<TextView>(R.id.btnReset).setOnClickListener { boardView?.reset() }
         view.findViewById<TextView>(R.id.btnPaste).setOnClickListener { pasteFen() }
         view.findViewById<TextView>(R.id.btnCopy).setOnClickListener { copyFen() }
@@ -303,7 +334,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    Prefs.setOverlayPosition(this, lp.x, lp.y)
                     handle.performClick()
                     true
                 }
@@ -316,10 +348,17 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         minimized = !minimized
         overlayBody?.visibility = if (minimized) View.GONE else View.VISIBLE
         btnMinimize?.text = if (minimized) "+" else getString(R.string.btn_minimize)
+        Prefs.setOverlayMinimized(this, minimized)
+    }
+
+    private fun flipBoard() {
+        boardView?.flip()
+        Prefs.setOverlayFlipped(this, boardView?.flipped == true)
     }
 
     private fun hideOverlay() {
         stopQuickScanSession(restoreOverlay = false)
+        params?.let { Prefs.setOverlayPosition(this, it.x, it.y) }
         val view = rootView ?: return
         try {
             windowManager?.removeView(view)
@@ -332,6 +371,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvPv = null
         tvPrediction = null
         btnPredictionToggle = null
+        btnQuickSide = null
         tvStatus = null
         btnAnalyze = null
         overlayBody = null
@@ -610,8 +650,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         val confidence = result.averageConfidence
         val low = uncertain.count { it }
 
+        val whiteToMove = Prefs.quickScanWhiteToMove(this)
         if (error == null && confidence >= QUICK_SCAN_CONFIDENCE && low <= QUICK_SCAN_MAX_LOW) {
-            val fen = FenBuilder.toFen(squares, true, rights, "")
+            val fen = FenBuilder.toFen(squares, whiteToMove, rights, "")
             val board = boardView
             if (board != null && board.setFen(fen)) {
                 val message = getString(
@@ -632,6 +673,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                 Intent(this, PositionEditorActivity::class.java)
                     .putExtra(PositionEditorActivity.EXTRA_IMAGE_PATH, file.absolutePath)
                     .putExtra(PositionEditorActivity.EXTRA_AUTO_RECOGNIZE, true)
+                    .putExtra(PositionEditorActivity.EXTRA_WHITE_TO_MOVE, whiteToMove)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
             )
         } catch (_: Throwable) {
@@ -878,6 +920,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnUndo?.alpha = if (canUndo) 1f else 0.4f
         btnRedo?.isEnabled = canRedo
         btnRedo?.alpha = if (canRedo) 1f else 0.4f
+    }
+
+    private fun updateQuickSideButton() {
+        val white = Prefs.quickScanWhiteToMove(this)
+        btnQuickSide?.text =
+            getString(if (white) R.string.quick_side_white else R.string.quick_side_black)
     }
 
     private fun updatePredictionToggle() {

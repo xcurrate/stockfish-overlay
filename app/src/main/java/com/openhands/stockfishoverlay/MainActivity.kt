@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Button
 import android.widget.CheckBox
@@ -58,6 +59,9 @@ class MainActivity : Activity() {
             toast("Jendela melayang dihentikan")
         }
         findViewById<Button>(R.id.btnPermission).setOnClickListener { openOverlaySettings() }
+        findViewById<Button>(R.id.btnBattery).setOnClickListener {
+            requestIgnoreBatteryOptimizations()
+        }
 
         updateLabels()
         requestNotificationPermission()
@@ -98,11 +102,36 @@ class MainActivity : Activity() {
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "?"
         val overlay = if (Settings.canDrawOverlays(this)) "OK" else "BELUM"
         val engine = if (binary.exists()) "ADA" else "TIDAK ADA"
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+        val battery = if (power.isIgnoringBatteryOptimizations(packageName)) "OK" else "BELUM"
         tvEngineStatus.text = buildString {
             appendLine("ABI perangkat : $abi")
             appendLine("Izin overlay : $overlay")
+            appendLine("Baterai      : $battery")
             appendLine("Engine       : $engine")
             append(binary.absolutePath)
+        }
+    }
+
+    private fun requestIgnoreBatteryOptimizations() {
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+        if (power.isIgnoringBatteryOptimizations(packageName)) {
+            toast(getString(R.string.battery_optimization_done))
+            return
+        }
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName"),
+                ),
+            )
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Throwable) {
+                toast(getString(R.string.battery_optimization_failed))
+            }
         }
     }
 

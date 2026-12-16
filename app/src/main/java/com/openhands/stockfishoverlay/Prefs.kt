@@ -10,7 +10,12 @@ object Prefs {
     private const val KEY_HASH = "hash"
     private const val KEY_AUTO = "auto"
     private const val KEY_PREDICTION = "prediction"
+    private const val KEY_QUICK_WHITE = "quick_white"
     private const val KEY_SCAN_CORNERS = "scan_corners"
+    private const val KEY_OVERLAY_X = "overlay_x"
+    private const val KEY_OVERLAY_Y = "overlay_y"
+    private const val KEY_OVERLAY_MINIMIZED = "overlay_minimized"
+    private const val KEY_OVERLAY_FLIPPED = "overlay_flipped"
 
     const val MIN_DEPTH = 5
     const val MAX_DEPTH = 30
@@ -30,6 +35,29 @@ object Prefs {
 
     fun setPredictionEnabled(c: Context, v: Boolean) =
         sp(c).edit().putBoolean(KEY_PREDICTION, v).apply()
+
+    fun quickScanWhiteToMove(c: Context): Boolean = sp(c).getBoolean(KEY_QUICK_WHITE, true)
+
+    fun setQuickScanWhiteToMove(c: Context, v: Boolean) =
+        sp(c).edit().putBoolean(KEY_QUICK_WHITE, v).apply()
+
+    fun overlayX(c: Context): Int = sp(c).getInt(KEY_OVERLAY_X, Int.MIN_VALUE)
+
+    fun overlayY(c: Context): Int = sp(c).getInt(KEY_OVERLAY_Y, Int.MIN_VALUE)
+
+    fun setOverlayPosition(c: Context, x: Int, y: Int) {
+        sp(c).edit().putInt(KEY_OVERLAY_X, x).putInt(KEY_OVERLAY_Y, y).apply()
+    }
+
+    fun overlayMinimized(c: Context): Boolean = sp(c).getBoolean(KEY_OVERLAY_MINIMIZED, false)
+
+    fun setOverlayMinimized(c: Context, v: Boolean) =
+        sp(c).edit().putBoolean(KEY_OVERLAY_MINIMIZED, v).apply()
+
+    fun overlayFlipped(c: Context): Boolean = sp(c).getBoolean(KEY_OVERLAY_FLIPPED, false)
+
+    fun setOverlayFlipped(c: Context, v: Boolean) =
+        sp(c).edit().putBoolean(KEY_OVERLAY_FLIPPED, v).apply()
 
     fun setDepth(c: Context, v: Int) = sp(c).edit().putInt(KEY_DEPTH, v).apply()
 
