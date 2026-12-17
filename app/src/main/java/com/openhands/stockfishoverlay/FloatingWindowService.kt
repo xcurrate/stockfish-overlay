@@ -10,7 +10,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
@@ -27,6 +29,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
@@ -47,6 +50,7 @@ import com.openhands.stockfishoverlay.ui.ChessBoardView
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Foreground service that owns the floating chess board window and the Stockfish process.
@@ -78,11 +82,17 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         private const val MAX_HISTORY = 200
     }
 
+    private enum class AnalysisState { IDLE, RUNNING, DONE, ERROR }
+
     private val engine = UciEngine()
 
     private var windowManager: WindowManager? = null
     private var rootView: View? = null
     private var params: WindowManager.LayoutParams? = null
+    private var header: View? = null
+    private var minimizedIcon: View? = null
+    private var analysisIndicator: View? = null
+    private var expandedWidth = 0
     private var boardView: ChessBoardView? = null
     private var tvEval: TextView? = null
     private var tvPv: TextView? = null
@@ -211,6 +221,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
         val dm = resources.displayMetrics
         val width = minOf(dm.widthPixels - dp(24), dp(340)).coerceAtLeast(dp(220))
+        expandedWidth = width
         val savedX = Prefs.overlayX(this)
         val savedY = Prefs.overlayY(this)
         val maxX = (dm.widthPixels - width).coerceAtLeast(0)
@@ -239,6 +250,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
         rootView = view
         params = lp
+        header = view.findViewById(R.id.header)
+        minimizedIcon = view.findViewById(R.id.minimizedIcon)
+        analysisIndicator = view.findViewById(R.id.analysisIndicator)
 
         boardView = view.findViewById<ChessBoardView>(R.id.boardView).also {
             it.onPositionChanged = { _ -> onPositionChanged() }
@@ -256,8 +270,6 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnRedo = view.findViewById(R.id.btnRedo)
 
         minimized = Prefs.overlayMinimized(this)
-        overlayBody?.visibility = if (minimized) View.GONE else View.VISIBLE
-        btnMinimize?.text = if (minimized) "+" else getString(R.string.btn_minimize)
         if (Prefs.overlayFlipped(this)) boardView?.flip()
 
         currentPositionFen = boardView?.currentFen()
@@ -292,6 +304,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             stopSelf()
         }
         btnMinimize?.setOnClickListener { toggleMinimize() }
+        minimizedIcon?.setOnClickListener {
+            if (minimized) toggleMinimize()
+        }
         btnAnalyze?.setOnClickListener {
             if (analyzing) {
                 engine.stop()
@@ -303,16 +318,21 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         view.findViewById<TextView>(R.id.btnQuickScan).setOnClickListener { startQuickScan() }
 
         setUpDrag(view.findViewById(R.id.header), view, lp)
+        minimizedIcon?.let { setUpDrag(it, view, lp) }
+        setAnalysisState(AnalysisState.IDLE)
+        applyMinimizedState()
         updateAnalyzeButton()
         updateStatus(getString(R.string.status_idle))
         tvEval?.text = "—"
     }
 
     private fun setUpDrag(handle: View, windowView: View, lp: WindowManager.LayoutParams) {
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         var startX = 0
         var startY = 0
         var downRawX = 0f
         var downRawY = 0f
+        var moved = false
         handle.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -320,12 +340,19 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                     startY = lp.y
                     downRawX = event.rawX
                     downRawY = event.rawY
+                    moved = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (abs(event.rawX - downRawX) > touchSlop ||
+                        abs(event.rawY - downRawY) > touchSlop
+                    ) {
+                        moved = true
+                    }
                     val dm = resources.displayMetrics
                     val maxX = (dm.widthPixels - lp.width).coerceAtLeast(0)
-                    val maxY = (dm.heightPixels - dp(80)).coerceAtLeast(0)
+                    val maxY = (dm.heightPixels - if (lp.height > 0) lp.height else dp(80))
+                        .coerceAtLeast(0)
                     lp.x = (startX + (event.rawX - downRawX).toInt()).coerceIn(0, maxX)
                     lp.y = (startY + (event.rawY - downRawY).toInt()).coerceIn(0, maxY)
                     try {
@@ -334,9 +361,13 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                     }
                     true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                MotionEvent.ACTION_UP -> {
                     Prefs.setOverlayPosition(this, lp.x, lp.y)
-                    handle.performClick()
+                    if (!moved) handle.performClick()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    Prefs.setOverlayPosition(this, lp.x, lp.y)
                     true
                 }
                 else -> false
@@ -346,9 +377,61 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     private fun toggleMinimize() {
         minimized = !minimized
-        overlayBody?.visibility = if (minimized) View.GONE else View.VISIBLE
-        btnMinimize?.text = if (minimized) "+" else getString(R.string.btn_minimize)
         Prefs.setOverlayMinimized(this, minimized)
+        applyMinimizedState()
+    }
+
+    private fun applyMinimizedState() {
+        val root = rootView ?: return
+        val lp = params ?: return
+        if (minimized) {
+            root.setBackgroundColor(Color.TRANSPARENT)
+            root.setPadding(0, 0, 0, 0)
+            header?.visibility = View.GONE
+            overlayBody?.visibility = View.GONE
+            minimizedIcon?.visibility = View.VISIBLE
+            lp.width = dp(56)
+            lp.height = dp(56)
+            btnMinimize?.text = "+"
+        } else {
+            root.setBackgroundResource(R.drawable.bg_overlay)
+            val pad = dp(10)
+            root.setPadding(pad, pad, pad, pad)
+            header?.visibility = View.VISIBLE
+            overlayBody?.visibility = View.VISIBLE
+            minimizedIcon?.visibility = View.GONE
+            lp.width = expandedWidth
+            lp.height = WindowManager.LayoutParams.WRAP_CONTENT
+            btnMinimize?.text = getString(R.string.btn_minimize)
+        }
+        clampWindowToScreen(lp)
+        try {
+            windowManager?.updateViewLayout(root, lp)
+        } catch (_: Throwable) {
+        }
+        Prefs.setOverlayPosition(this, lp.x, lp.y)
+    }
+
+    private fun clampWindowToScreen(lp: WindowManager.LayoutParams) {
+        val dm = resources.displayMetrics
+        val width = if (lp.width > 0) lp.width else expandedWidth.coerceAtLeast(dp(56))
+        val height = if (lp.height > 0) lp.height else dp(80)
+        val maxX = (dm.widthPixels - width).coerceAtLeast(0)
+        val maxY = (dm.heightPixels - height).coerceAtLeast(0)
+        lp.x = lp.x.coerceIn(0, maxX)
+        lp.y = lp.y.coerceIn(0, maxY)
+    }
+
+    private fun setAnalysisState(state: AnalysisState) {
+        val color = getColor(
+            when (state) {
+                AnalysisState.IDLE -> R.color.status_idle
+                AnalysisState.RUNNING -> R.color.status_running
+                AnalysisState.DONE -> R.color.status_done
+                AnalysisState.ERROR -> R.color.status_error
+            },
+        )
+        analysisIndicator?.backgroundTintList = ColorStateList.valueOf(color)
     }
 
     private fun flipBoard() {
@@ -366,6 +449,10 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
         rootView = null
         params = null
+        header = null
+        minimizedIcon = null
+        analysisIndicator = null
+        expandedWidth = 0
         boardView = null
         tvEval = null
         tvPv = null
@@ -793,11 +880,13 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         if (engineStarted) return
         val binary = File(applicationInfo.nativeLibraryDir, ENGINE_LIB)
         if (!binary.exists()) {
+            setAnalysisState(AnalysisState.ERROR)
             updateStatus("${getString(R.string.status_engine_missing)}\n${binary.absolutePath}")
             return
         }
         engineStarted = engine.start(binary.absolutePath)
         if (!engineStarted) {
+            setAnalysisState(AnalysisState.ERROR)
             updateStatus("Engine gagal dijalankan")
         }
     }
@@ -809,6 +898,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     private fun analyzeNow() {
+        setAnalysisState(AnalysisState.RUNNING)
         if (!engineStarted) {
             pendingAnalyze = true
             ensureEngine()
@@ -845,6 +935,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         engine.setPosition(fen)
         engine.goDepth(Prefs.depth(this))
         analyzing = true
+        setAnalysisState(AnalysisState.RUNNING)
         updateAnalyzeButton()
         updateStatus(getString(R.string.status_thinking))
     }
@@ -878,6 +969,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         } else {
             if (analyzing) engine.stop()
             analyzing = false
+            setAnalysisState(AnalysisState.IDLE)
             updateAnalyzeButton()
             updateStatus(getString(R.string.status_idle))
         }
@@ -965,6 +1057,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         val info = lastInfo
         val fen = board.currentFen()
         if (info != null && analyzedFen == fen) {
+            setAnalysisState(AnalysisState.DONE)
             renderInfo(info, board, fen)
         } else {
             tvPrediction?.text = getString(R.string.prediction_waiting)
@@ -985,6 +1078,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             if (pendingAnalyze || Prefs.autoAnalyze(this)) {
                 pendingAnalyze = false
                 doAnalyze()
+            } else {
+                setAnalysisState(AnalysisState.IDLE)
             }
         }
     }
@@ -1034,10 +1129,11 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     override fun onBestMove(move: String) {
         handler.post {
+            val board = boardView
+            val wasCurrent = board != null && analyzedFen == board.currentFen()
             analyzing = false
             updateAnalyzeButton()
-            val board = boardView
-            if (move.isNotEmpty() && move != "(none)" && board != null && analyzedFen == board.currentFen()) {
+            if (move.isNotEmpty() && move != "(none)" && board != null && wasCurrent) {
                 if (!board.hasPredictionArrows()) applyBestMove(move)
                 updateStatus("Langkah terbaik: $move")
             } else {
@@ -1046,6 +1142,10 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             if (pendingAnalyze) {
                 pendingAnalyze = false
                 doAnalyze()
+            } else {
+                setAnalysisState(
+                    if (wasCurrent) AnalysisState.DONE else AnalysisState.IDLE,
+                )
             }
         }
     }
@@ -1062,6 +1162,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     override fun onError(message: String) {
         handler.post {
+            setAnalysisState(AnalysisState.ERROR)
             updateStatus(message)
             toast(message)
         }
@@ -1073,6 +1174,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             engineReady = false
             configured = false
             analyzing = false
+            setAnalysisState(AnalysisState.ERROR)
             boardView?.clearBestMove()
             updateAnalyzeButton()
             if (rootView != null) {

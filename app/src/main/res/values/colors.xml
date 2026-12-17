@@ -9,4 +9,8 @@
     <color name="overlay_text_dim">#9E9E9E</color>
     <color name="scan_text_dim">#555555</color>
     <color name="scan_image_bg">#202024</color>
+    <color name="status_idle">#9E9E9E</color>
+    <color name="status_running">#FFB300</color>
+    <color name="status_done">#43A047</color>
+    <color name="status_error">#E53935</color>
 </resources>

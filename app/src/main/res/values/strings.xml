@@ -33,6 +33,8 @@
     <string name="btn_close">✕</string>
     <string name="btn_close_label">Tutup</string>
     <string name="btn_close_desc">Tutup jendela melayang</string>
+    <string name="minimized_icon_glyph">♞</string>
+    <string name="minimized_icon_desc">Buka Stockfish Overlay</string>
     <string name="drag_handle">⠿</string>
     <string name="eval_line">%1$s   depth %2$d   %3$s nodes</string>
     <string name="prediction_line">Prediksi 3 langkah: %1$s</string>
