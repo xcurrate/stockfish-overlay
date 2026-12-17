@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
@@ -99,6 +100,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var tvPrediction: TextView? = null
     private var btnPredictionToggle: TextView? = null
     private var btnQuickSide: TextView? = null
+    private var btnAnalysisSide: TextView? = null
     private var tvStatus: TextView? = null
     private var btnAnalyze: TextView? = null
     private var overlayBody: View? = null
@@ -120,6 +122,11 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var btnRedo: TextView? = null
 
     private val handler = Handler(Looper.getMainLooper())
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Prefs.KEY_ANALYSIS_SIDE) {
+            handler.post { onAnalysisModeChanged() }
+        }
+    }
     private var scanInProgress = false
     private var captureRunnable: Runnable? = null
     private var captureSession: ScreenCaptureSession? = null
@@ -145,6 +152,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         super.onCreate()
         engine.listener = this
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        Prefs.registerListener(this, prefsListener)
         createNotificationChannel()
         startInForeground(false)
     }
@@ -200,6 +208,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         captureRunnable?.let { handler.removeCallbacks(it) }
         scanInProgress = false
         stopQuickScanSession(restoreOverlay = false)
+        Prefs.unregisterListener(this, prefsListener)
         engine.quit()
         hideOverlay()
         super.onDestroy()
@@ -262,6 +271,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvPrediction = view.findViewById(R.id.tvPrediction)
         btnPredictionToggle = view.findViewById(R.id.btnPredictionToggle)
         btnQuickSide = view.findViewById(R.id.btnQuickSide)
+        btnAnalysisSide = view.findViewById(R.id.btnAnalysisSide)
         tvStatus = view.findViewById(R.id.tvStatus)
         btnAnalyze = view.findViewById(R.id.btnAnalyze)
         overlayBody = view.findViewById(R.id.overlayBody)
@@ -293,6 +303,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
         updatePredictionToggle()
         updateQuickSideButton()
+        updateAnalysisSideButton()
         updateHistoryButtons()
 
         view.findViewById<TextView>(R.id.btnFlip).setOnClickListener { flipBoard() }
@@ -304,6 +315,15 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             stopSelf()
         }
         btnMinimize?.setOnClickListener { toggleMinimize() }
+        btnAnalysisSide?.setOnClickListener {
+            val next = when (Prefs.analysisSide(this)) {
+                Prefs.SIDE_BOTH -> Prefs.SIDE_WHITE
+                Prefs.SIDE_WHITE -> Prefs.SIDE_BLACK
+                else -> Prefs.SIDE_BOTH
+            }
+            Prefs.setAnalysisSide(this, next)
+            updateAnalysisSideButton()
+        }
         minimizedIcon?.setOnClickListener {
             if (minimized) toggleMinimize()
         }
@@ -378,12 +398,14 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private fun toggleMinimize() {
         minimized = !minimized
         Prefs.setOverlayMinimized(this, minimized)
-        applyMinimizedState()
+        applyMinimizedState(preserveEdge = true)
     }
 
-    private fun applyMinimizedState() {
+    private fun applyMinimizedState(preserveEdge: Boolean = false) {
         val root = rootView ?: return
         val lp = params ?: return
+        val oldWidth = if (lp.width > 0) lp.width else expandedWidth
+        val right = lp.x + oldWidth
         if (minimized) {
             root.setBackgroundColor(Color.TRANSPARENT)
             root.setPadding(0, 0, 0, 0)
@@ -403,6 +425,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             lp.width = expandedWidth
             lp.height = WindowManager.LayoutParams.WRAP_CONTENT
             btnMinimize?.text = getString(R.string.btn_minimize)
+        }
+        if (preserveEdge) {
+            lp.x = right - lp.width
         }
         clampWindowToScreen(lp)
         try {
@@ -459,6 +484,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvPrediction = null
         btnPredictionToggle = null
         btnQuickSide = null
+        btnAnalysisSide = null
         tvStatus = null
         btnAnalyze = null
         overlayBody = null
@@ -898,6 +924,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     private fun analyzeNow() {
+        if (!isAnalysisSideAllowed()) {
+            setAnalysisState(AnalysisState.IDLE)
+            updateAnalyzeButton()
+            updateStatus(getString(R.string.status_waiting_side, sideModeName()))
+            return
+        }
         setAnalysisState(AnalysisState.RUNNING)
         if (!engineStarted) {
             pendingAnalyze = true
@@ -918,6 +950,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     private fun doAnalyze() {
         val board = boardView ?: return
+        if (!isAnalysisSideAllowed()) {
+            setAnalysisState(AnalysisState.IDLE)
+            updateAnalyzeButton()
+            updateStatus(getString(R.string.status_waiting_side, sideModeName()))
+            return
+        }
         val fen = board.currentFen()
         analyzedFen = fen
         lastInfo = null
@@ -963,6 +1001,17 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         } else {
             tvPrediction?.text = getString(R.string.prediction_disabled)
             tvPrediction?.alpha = 0.6f
+        }
+        if (!isAnalysisSideAllowed()) {
+            if (analyzing) engine.stop()
+            analyzing = false
+            pendingAnalyze = false
+            boardView?.clearBestMove()
+            boardView?.clearPredictionArrows()
+            setAnalysisState(AnalysisState.IDLE)
+            updateAnalyzeButton()
+            updateStatus(getString(R.string.status_waiting_side, sideModeName()))
+            return
         }
         if (Prefs.autoAnalyze(this)) {
             analyzeNow()
@@ -1018,6 +1067,76 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         val white = Prefs.quickScanWhiteToMove(this)
         btnQuickSide?.text =
             getString(if (white) R.string.quick_side_white else R.string.quick_side_black)
+    }
+
+    private fun sideModeName(): String = getString(
+        when (Prefs.analysisSide(this)) {
+            Prefs.SIDE_WHITE -> R.string.mode_white
+            Prefs.SIDE_BLACK -> R.string.mode_black
+            else -> R.string.mode_both
+        },
+    )
+
+    private fun sideModeShortName(): String = getString(
+        when (Prefs.analysisSide(this)) {
+            Prefs.SIDE_WHITE -> R.string.mode_white
+            Prefs.SIDE_BLACK -> R.string.mode_black
+            else -> R.string.mode_both_short
+        },
+    )
+
+    private fun updateAnalysisSideButton() {
+        btnAnalysisSide?.text =
+            getString(R.string.analysis_side_short, sideModeShortName())
+        btnAnalysisSide?.contentDescription =
+            getString(R.string.analysis_side_desc, sideModeName())
+    }
+
+    private fun isAnalysisSideAllowed(): Boolean {
+        val mode = Prefs.analysisSide(this)
+        if (mode == Prefs.SIDE_BOTH) return true
+        val fen = boardView?.currentFen() ?: return false
+        val whiteToMove = fen.split(' ').getOrNull(1) == "w"
+        return if (mode == Prefs.SIDE_WHITE) whiteToMove else !whiteToMove
+    }
+
+    private fun clearAnalysisDisplay() {
+        analyzedFen = null
+        lastInfo = null
+        tvEval?.text = "—"
+        tvPv?.text = ""
+        val prediction = Prefs.predictionEnabled(this)
+        tvPrediction?.text = if (prediction) "" else getString(R.string.prediction_disabled)
+        tvPrediction?.alpha = if (prediction) 1f else 0.6f
+        boardView?.clearBestMove()
+        boardView?.clearPredictionArrows()
+    }
+
+    private fun onAnalysisModeChanged() {
+        updateAnalysisSideButton()
+        val allowed = isAnalysisSideAllowed()
+        val auto = Prefs.autoAnalyze(this)
+        if (analyzing) {
+            pendingAnalyze = allowed && auto
+            analyzedFen = null
+            engine.stop()
+        } else {
+            pendingAnalyze = false
+            if (allowed && auto) {
+                analyzeNow()
+                return
+            }
+        }
+        clearAnalysisDisplay()
+        setAnalysisState(AnalysisState.IDLE)
+        updateAnalyzeButton()
+        updateStatus(
+            if (allowed) {
+                getString(R.string.status_idle)
+            } else {
+                getString(R.string.status_waiting_side, sideModeName())
+            },
+        )
     }
 
     private fun updatePredictionToggle() {
@@ -1133,6 +1252,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             val wasCurrent = board != null && analyzedFen == board.currentFen()
             analyzing = false
             updateAnalyzeButton()
+            if (!isAnalysisSideAllowed()) {
+                pendingAnalyze = false
+                setAnalysisState(AnalysisState.IDLE)
+                updateStatus(getString(R.string.status_waiting_side, sideModeName()))
+                return@post
+            }
             if (move.isNotEmpty() && move != "(none)" && board != null && wasCurrent) {
                 if (!board.hasPredictionArrows()) applyBestMove(move)
                 updateStatus("Langkah terbaik: $move")

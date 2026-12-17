@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var sbThreads: SeekBar
     private lateinit var sbHash: SeekBar
     private lateinit var cbAuto: CheckBox
+    private lateinit var btnAnalysisSide: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +40,7 @@ class MainActivity : Activity() {
         sbThreads = findViewById(R.id.sbThreads)
         sbHash = findViewById(R.id.sbHash)
         cbAuto = findViewById(R.id.cbAuto)
+        btnAnalysisSide = findViewById(R.id.btnAnalysisSide)
 
         sbDepth.max = Prefs.MAX_DEPTH - Prefs.MIN_DEPTH
         sbDepth.progress = Prefs.depth(this) - Prefs.MIN_DEPTH
@@ -52,6 +54,16 @@ class MainActivity : Activity() {
         onSeek(sbThreads) { Prefs.setThreads(this, it + 1) }
         onSeek(sbHash) { Prefs.setHash(this, Prefs.HASH_STEPS[it]) }
         cbAuto.setOnCheckedChangeListener { _, checked -> Prefs.setAutoAnalyze(this, checked) }
+        btnAnalysisSide.setOnClickListener {
+            val next = when (Prefs.analysisSide(this)) {
+                Prefs.SIDE_BOTH -> Prefs.SIDE_WHITE
+                Prefs.SIDE_WHITE -> Prefs.SIDE_BLACK
+                else -> Prefs.SIDE_BOTH
+            }
+            Prefs.setAnalysisSide(this, next)
+            updateLabels()
+            toast(getString(R.string.analysis_side_changed, analysisSideName()))
+        }
 
         findViewById<Button>(R.id.btnShow).setOnClickListener { startOverlay() }
         findViewById<Button>(R.id.btnHide).setOnClickListener {
@@ -69,6 +81,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        updateLabels()
         updateEngineStatus()
     }
 
@@ -95,7 +108,16 @@ class MainActivity : Activity() {
         tvDepth.text = getString(R.string.depth_label, Prefs.depth(this))
         tvThreads.text = getString(R.string.threads_label, Prefs.threads(this))
         tvHash.text = getString(R.string.hash_label, Prefs.HASH_STEPS[sbHash.progress])
+        btnAnalysisSide.text = getString(R.string.analysis_side_button, analysisSideName())
     }
+
+    private fun analysisSideName(): String = getString(
+        when (Prefs.analysisSide(this)) {
+            Prefs.SIDE_WHITE -> R.string.mode_white
+            Prefs.SIDE_BLACK -> R.string.mode_black
+            else -> R.string.mode_both
+        },
+    )
 
     private fun updateEngineStatus() {
         val binary = File(applicationInfo.nativeLibraryDir, "libstockfish.so")

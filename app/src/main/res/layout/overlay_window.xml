@@ -299,6 +299,24 @@
                 android:textSize="11sp" />
 
             <TextView
+                android:id="@+id/btnAnalysisSide"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_chip"
+                android:contentDescription="@string/analysis_side_desc"
+                android:gravity="center"
+                android:minWidth="58dp"
+                android:paddingStart="8dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="6dp"
+                android:text="@string/mode_both_short"
+                android:textColor="@color/overlay_text"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:id="@+id/btnClose"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

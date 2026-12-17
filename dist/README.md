@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 1.9 (versionCode 12)
+- Versi: 2.0 (versionCode 13)
 - Ukuran: ~3.7 MB
-- SHA-256: `5b0c294424d5581ad867f43c3e6b0e24f3f7e2de1de9cb17c6d514166ba57e3c`
+- SHA-256: `3a905861c214e99862240448254963e6989d1201d46f6e43f60129256db5586a`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install
@@ -36,9 +36,16 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
   dan dipulihkan saat overlay ditampilkan lagi.
 - Saat di-minimize, overlay berubah menjadi **ikon bulat 56 dp** dengan simbol
   kuda catur. Ketuk ikon untuk membuka lagi; geser ikon untuk memindahkannya.
+  Ikon mengikuti sisi kanan jendela, jadi tetap dekat tombol minimize di kanan
+  atas dan nyaman untuk tangan kanan.
 - Titik kecil di sudut ikon menunjukkan status analisa: **abu-abu** = belum
   analisa, **kuning** = sedang analisa, **hijau** = selesai, **merah** = error.
   Jadi saat jendela di-minimize, warna hijau berarti analisa sudah selesai.
+- **Mode analisa** bisa dipilih lewat tombol di layar utama atau chip
+  **Mode: ...** di baris status overlay: **Kedua pihak**, **Putih saja**, atau
+  **Hitam saja**. Jika memilih satu pihak, Stockfish hanya menganalisa saat
+  giliran pihak itu; giliran lawan dilewati dan status menampilkan
+  "menunggu giliran". Mode ini juga berlaku untuk tombol Analisa manual.
 - Model mengenali papan dengan **putih di bawah**. Untuk papan hitam di bawah,
   koreksi di editor.
 - **Undo/redo** tersedia di overlay dan editor koreksi; riwayat ikut membatalkan

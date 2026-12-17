@@ -145,6 +145,21 @@
             android:textColor="#333333"
             android:textSize="13sp" />
 
+        <Button
+            android:id="@+id/btnAnalysisSide"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/analysis_side_button" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/analysis_side_hint"
+            android:textColor="#777777"
+            android:textSize="11sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

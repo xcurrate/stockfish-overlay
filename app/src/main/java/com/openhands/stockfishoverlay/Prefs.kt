@@ -1,9 +1,12 @@
 package com.openhands.stockfishoverlay
 
 import android.content.Context
+import android.content.SharedPreferences
 
 object Prefs {
     private const val NAME = "stockfish_overlay_prefs"
+
+    const val KEY_ANALYSIS_SIDE = "analysis_side"
 
     private const val KEY_DEPTH = "depth"
     private const val KEY_THREADS = "threads"
@@ -21,6 +24,10 @@ object Prefs {
     const val MAX_DEPTH = 30
     const val MAX_THREADS = 8
 
+    const val SIDE_BOTH = 0
+    const val SIDE_WHITE = 1
+    const val SIDE_BLACK = 2
+
     val HASH_STEPS = intArrayOf(16, 32, 64, 128, 256, 512, 1024)
 
     fun depth(c: Context): Int = sp(c).getInt(KEY_DEPTH, 18).coerceIn(MIN_DEPTH, MAX_DEPTH)
@@ -30,6 +37,12 @@ object Prefs {
     fun hash(c: Context): Int = sp(c).getInt(KEY_HASH, 128)
 
     fun autoAnalyze(c: Context): Boolean = sp(c).getBoolean(KEY_AUTO, true)
+
+    fun analysisSide(c: Context): Int =
+        sp(c).getInt(KEY_ANALYSIS_SIDE, SIDE_BOTH).coerceIn(SIDE_BOTH, SIDE_BLACK)
+
+    fun setAnalysisSide(c: Context, v: Int) =
+        sp(c).edit().putInt(KEY_ANALYSIS_SIDE, v.coerceIn(SIDE_BOTH, SIDE_BLACK)).apply()
 
     fun predictionEnabled(c: Context): Boolean = sp(c).getBoolean(KEY_PREDICTION, true)
 
@@ -77,6 +90,14 @@ object Prefs {
     fun setScanCorners(c: Context, corners: FloatArray) {
         if (corners.size != 8) return
         sp(c).edit().putString(KEY_SCAN_CORNERS, corners.joinToString(",")).apply()
+    }
+
+    fun registerListener(c: Context, listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        sp(c).registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterListener(c: Context, listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        sp(c).unregisterOnSharedPreferenceChangeListener(listener)
     }
 
     private fun sp(c: Context) = c.getSharedPreferences(NAME, Context.MODE_PRIVATE)
