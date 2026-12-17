@@ -19,6 +19,9 @@ object Prefs {
     private const val KEY_OVERLAY_Y = "overlay_y"
     private const val KEY_OVERLAY_MINIMIZED = "overlay_minimized"
     private const val KEY_OVERLAY_FLIPPED = "overlay_flipped"
+    private const val KEY_LAYOUT_VERSION = "overlay_layout_version"
+
+    const val LAYOUT_VERSION = 2
 
     const val MIN_DEPTH = 5
     const val MAX_DEPTH = 30
@@ -71,6 +74,11 @@ object Prefs {
 
     fun setOverlayFlipped(c: Context, v: Boolean) =
         sp(c).edit().putBoolean(KEY_OVERLAY_FLIPPED, v).apply()
+
+    fun overlayLayoutVersion(c: Context): Int = sp(c).getInt(KEY_LAYOUT_VERSION, 0)
+
+    fun setOverlayLayoutVersion(c: Context, v: Int) =
+        sp(c).edit().putInt(KEY_LAYOUT_VERSION, v).apply()
 
     fun setDepth(c: Context, v: Int) = sp(c).edit().putInt(KEY_DEPTH, v).apply()
 

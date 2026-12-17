@@ -280,6 +280,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         btnRedo = view.findViewById(R.id.btnRedo)
 
         minimized = Prefs.overlayMinimized(this)
+        if (minimized && Prefs.overlayLayoutVersion(this) < Prefs.LAYOUT_VERSION) {
+            val iconSize = dp(56)
+            lp.x = (lp.x + width - iconSize).coerceIn(0, (dm.widthPixels - iconSize).coerceAtLeast(0))
+            Prefs.setOverlayPosition(this, lp.x, lp.y)
+        }
+        Prefs.setOverlayLayoutVersion(this, Prefs.LAYOUT_VERSION)
         if (Prefs.overlayFlipped(this)) boardView?.flip()
 
         currentPositionFen = boardView?.currentFen()
