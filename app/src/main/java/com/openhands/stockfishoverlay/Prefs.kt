@@ -7,6 +7,7 @@ object Prefs {
     private const val NAME = "stockfish_overlay_prefs"
 
     const val KEY_ANALYSIS_SIDE = "analysis_side"
+    const val KEY_OPACITY = "opacity"
 
     private const val KEY_DEPTH = "depth"
     private const val KEY_THREADS = "threads"
@@ -26,6 +27,8 @@ object Prefs {
     const val MIN_DEPTH = 5
     const val MAX_DEPTH = 30
     const val MAX_THREADS = 8
+    const val MIN_OPACITY = 30
+    const val MAX_OPACITY = 100
 
     const val SIDE_BOTH = 0
     const val SIDE_WHITE = 1
@@ -38,6 +41,12 @@ object Prefs {
     fun threads(c: Context): Int = sp(c).getInt(KEY_THREADS, 2).coerceIn(1, MAX_THREADS)
 
     fun hash(c: Context): Int = sp(c).getInt(KEY_HASH, 128)
+
+    fun opacity(c: Context): Int =
+        sp(c).getInt(KEY_OPACITY, MAX_OPACITY).coerceIn(MIN_OPACITY, MAX_OPACITY)
+
+    fun setOpacity(c: Context, v: Int) =
+        sp(c).edit().putInt(KEY_OPACITY, v.coerceIn(MIN_OPACITY, MAX_OPACITY)).apply()
 
     fun autoAnalyze(c: Context): Boolean = sp(c).getBoolean(KEY_AUTO, true)
 

@@ -123,8 +123,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     private val handler = Handler(Looper.getMainLooper())
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == Prefs.KEY_ANALYSIS_SIDE) {
-            handler.post { onAnalysisModeChanged() }
+        when (key) {
+            Prefs.KEY_ANALYSIS_SIDE -> handler.post { onAnalysisModeChanged() }
+            Prefs.KEY_OPACITY -> handler.post { applyWindowOpacity() }
         }
     }
     private var scanInProgress = false
@@ -440,7 +441,13 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             windowManager?.updateViewLayout(root, lp)
         } catch (_: Throwable) {
         }
+        applyWindowOpacity()
         Prefs.setOverlayPosition(this, lp.x, lp.y)
+    }
+
+    private fun applyWindowOpacity() {
+        val root = rootView ?: return
+        root.alpha = if (minimized) 1f else Prefs.opacity(this) / 100f
     }
 
     private fun clampWindowToScreen(lp: WindowManager.LayoutParams) {

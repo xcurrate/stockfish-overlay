@@ -22,9 +22,11 @@ class MainActivity : Activity() {
     private lateinit var tvDepth: TextView
     private lateinit var tvThreads: TextView
     private lateinit var tvHash: TextView
+    private lateinit var tvOpacity: TextView
     private lateinit var sbDepth: SeekBar
     private lateinit var sbThreads: SeekBar
     private lateinit var sbHash: SeekBar
+    private lateinit var sbOpacity: SeekBar
     private lateinit var cbAuto: CheckBox
     private lateinit var btnAnalysisSide: Button
 
@@ -36,9 +38,11 @@ class MainActivity : Activity() {
         tvDepth = findViewById(R.id.tvDepth)
         tvThreads = findViewById(R.id.tvThreads)
         tvHash = findViewById(R.id.tvHash)
+        tvOpacity = findViewById(R.id.tvOpacity)
         sbDepth = findViewById(R.id.sbDepth)
         sbThreads = findViewById(R.id.sbThreads)
         sbHash = findViewById(R.id.sbHash)
+        sbOpacity = findViewById(R.id.sbOpacity)
         cbAuto = findViewById(R.id.cbAuto)
         btnAnalysisSide = findViewById(R.id.btnAnalysisSide)
 
@@ -48,11 +52,14 @@ class MainActivity : Activity() {
         sbThreads.progress = Prefs.threads(this) - 1
         sbHash.max = Prefs.HASH_STEPS.size - 1
         sbHash.progress = Prefs.HASH_STEPS.indexOf(Prefs.hash(this)).coerceAtLeast(0)
+        sbOpacity.max = Prefs.MAX_OPACITY - Prefs.MIN_OPACITY
+        sbOpacity.progress = Prefs.opacity(this) - Prefs.MIN_OPACITY
         cbAuto.isChecked = Prefs.autoAnalyze(this)
 
         onSeek(sbDepth) { Prefs.setDepth(this, it + Prefs.MIN_DEPTH) }
         onSeek(sbThreads) { Prefs.setThreads(this, it + 1) }
         onSeek(sbHash) { Prefs.setHash(this, Prefs.HASH_STEPS[it]) }
+        onSeek(sbOpacity) { Prefs.setOpacity(this, it + Prefs.MIN_OPACITY) }
         cbAuto.setOnCheckedChangeListener { _, checked -> Prefs.setAutoAnalyze(this, checked) }
         btnAnalysisSide.setOnClickListener {
             val next = when (Prefs.analysisSide(this)) {
@@ -108,6 +115,7 @@ class MainActivity : Activity() {
         tvDepth.text = getString(R.string.depth_label, Prefs.depth(this))
         tvThreads.text = getString(R.string.threads_label, Prefs.threads(this))
         tvHash.text = getString(R.string.hash_label, Prefs.HASH_STEPS[sbHash.progress])
+        tvOpacity.text = getString(R.string.opacity_label, Prefs.opacity(this))
         btnAnalysisSide.text = getString(R.string.analysis_side_button, analysisSideName())
     }
 

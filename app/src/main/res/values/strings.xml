@@ -18,6 +18,8 @@
     <string name="depth_label">Kedalaman (depth): %1$d</string>
     <string name="threads_label">Thread: %1$d</string>
     <string name="hash_label">Hash: %1$d MB</string>
+    <string name="opacity_label">Opacity jendela: %1$d%%</string>
+    <string name="opacity_hint">Atur transparansi jendela melayang. 100% = pekat, 30% = paling transparan.</string>
     <string name="auto_analyze">Analisa otomatis setiap posisi berubah</string>
     <string name="mode_both">Kedua pihak</string>
     <string name="mode_white">Putih</string>
