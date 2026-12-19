@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 2.3 (versionCode 16)
+- Versi: 2.4 (versionCode 17)
 - Ukuran: ~3.7 MB
-- SHA-256: `61c7b9f9bd54623061c3c69add85dc17e20f5c3f026a7e9921f13913ab10475e`
+- SHA-256: `bb1114b6e66d94935a91b6b56d2cb6fd6b1f9dda541ed9d0c3d672dffa0501f3`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install
@@ -48,10 +48,12 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
   giliran pihak itu; giliran lawan dilewati dan status menampilkan
   "menunggu giliran". Mode ini juga berlaku untuk tombol Analisa manual.
 - **Opacity jendela** diatur lewat slider 30–100% di layar utama dan langsung
-  berlaku saat jendela terbuka. Ikon minimize tetap 100% agar mudah terlihat.
-- **Kontrol terpisah**: pill kecil berisi tombol minimize dan maximize melayang
-  terpisah dari papan. Pill ini bisa digeser sendiri, tetap terlihat saat papan
-  di-minimize, dan tombol minimize di header papan sudah dihapus.
+  berlaku saat jendela terbuka. Ikon lingkaran tetap 100% agar mudah terlihat.
+- **Ikon lingkaran sebagai toggle**: ikon kuda di lingkaran sekarang selalu
+  terlihat dan menjadi tombol buka/tutup papan. Klik sekali = sembunyikan papan
+  (1), klik lagi = tampilkan papan (0).
+- **Posisi terpisah**: ikon lingkaran bisa digeser sendiri tanpa menggeser
+  papan. Papan selalu kembali ke posisi terakhir saat ditampilkan lagi.
 - Model mengenali papan dengan **putih di bawah**. Untuk papan hitam di bawah,
   koreksi di editor.
 - **Undo/redo** tersedia di overlay dan editor koreksi; riwayat ikut membatalkan

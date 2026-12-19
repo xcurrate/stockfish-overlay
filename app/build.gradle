@@ -11,8 +11,8 @@ android {
         applicationId 'com.openhands.stockfishoverlay'
         minSdk 26
         targetSdk 34
-        versionCode 16
-        versionName '2.3'
+        versionCode 17
+        versionName '2.4'
 
         ndk {
             // The app and the bundled Stockfish binary are arm64-only; this also

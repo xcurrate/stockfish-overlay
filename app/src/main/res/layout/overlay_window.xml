@@ -327,35 +327,4 @@
         </LinearLayout>
 
     </LinearLayout>
-
-    <FrameLayout
-        android:id="@+id/minimizedIcon"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:clickable="true"
-        android:contentDescription="@string/minimized_icon_desc"
-        android:focusable="true"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/minimizedIconGlyph"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_minimized_icon"
-            android:gravity="center"
-            android:importantForAccessibility="no"
-            android:text="@string/minimized_icon_glyph"
-            android:textColor="@color/overlay_text"
-            android:textSize="28sp" />
-
-        <View
-            android:id="@+id/analysisIndicator"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="2dp"
-            android:layout_marginEnd="2dp"
-            android:background="@drawable/bg_status_dot"
-            android:backgroundTint="@color/status_idle" />
-    </FrameLayout>
 </LinearLayout>

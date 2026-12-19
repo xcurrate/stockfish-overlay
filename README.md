@@ -28,7 +28,8 @@ Berbeda dari DroidFish yang berupa aplikasi penuh, aplikasi ini fokus pada satu 
   otomatis dengan posisi yang sudah terisi.
 - Model mengenali papan dengan **sisi putih di bawah**. Jika aplikasi catur
   menampilkan hitam di bawah, gunakan editor untuk mengoreksi posisi.
-- Salin FEN posisi saat ini, balik papan, reset ke posisi awal, minimize, dan tutup.
+- Salin FEN posisi saat ini, balik papan, reset ke posisi awal, toggle papan
+  lewat ikon lingkaran, dan tutup.
 - **Undo/redo**: batalkan atau ulangi langkah, hasil scan, tempel FEN, dan reset.
   Tombol ↶/↷ tersedia di overlay dan di editor koreksi; riwayat disimpan per sesi.
 - Pengaturan depth, jumlah thread, dan ukuran hash tabel.
