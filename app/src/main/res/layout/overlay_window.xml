@@ -32,15 +32,6 @@
             android:textSize="14sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/btnMinimize"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="@drawable/bg_chip"
-            android:gravity="center"
-            android:text="@string/btn_minimize"
-            android:textColor="@color/overlay_text"
-            android:textSize="16sp" />
     </LinearLayout>
 
     <LinearLayout

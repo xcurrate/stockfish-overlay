@@ -19,7 +19,7 @@
     <string name="threads_label">Thread: %1$d</string>
     <string name="hash_label">Hash: %1$d MB</string>
     <string name="opacity_label">Opacity jendela: %1$d%%</string>
-    <string name="opacity_hint">Atur transparansi jendela melayang. 100% = pekat, 30% = paling transparan.</string>
+    <string name="opacity_hint" formatted="false">Atur transparansi jendela melayang. 100% = pekat, 30% = paling transparan.</string>
     <string name="auto_analyze">Analisa otomatis setiap posisi berubah</string>
     <string name="mode_both">Kedua pihak</string>
     <string name="mode_white">Putih</string>
@@ -42,6 +42,11 @@
     <string name="btn_analyze">Analisa</string>
     <string name="btn_stop">Stop</string>
     <string name="btn_minimize">–</string>
+    <string name="control_minimize">–</string>
+    <string name="control_maximize">□</string>
+    <string name="control_minimize_desc">Perkecil jendela</string>
+    <string name="control_maximize_desc">Perbesar jendela</string>
+    <string name="control_drag_desc">Geser tombol kontrol</string>
     <string name="btn_close">✕</string>
     <string name="btn_close_label">Tutup</string>
     <string name="btn_close_desc">Tutup jendela melayang</string>

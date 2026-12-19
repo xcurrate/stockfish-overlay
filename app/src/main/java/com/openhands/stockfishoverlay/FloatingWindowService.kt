@@ -104,7 +104,10 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var tvStatus: TextView? = null
     private var btnAnalyze: TextView? = null
     private var overlayBody: View? = null
-    private var btnMinimize: TextView? = null
+    private var controlView: View? = null
+    private var controlParams: WindowManager.LayoutParams? = null
+    private var btnControlMinimize: TextView? = null
+    private var btnControlMaximize: TextView? = null
 
     private var engineStarted = false
     private var engineReady = false
@@ -137,14 +140,14 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private val scanTimeout = Runnable {
         if (scanInProgress) {
             scanInProgress = false
-            rootView?.visibility = View.VISIBLE
+            setOverlayVisible(true)
             toast(getString(R.string.scan_timeout))
         }
     }
     private val quickScanTimeout = Runnable {
         if (quickScanInProgress) {
             quickScanInProgress = false
-            rootView?.visibility = View.VISIBLE
+            setOverlayVisible(true)
             toast(getString(R.string.scan_timeout))
         }
     }
@@ -221,7 +224,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private fun showOverlay() {
         val existing = rootView
         if (existing != null) {
-            existing.visibility = View.VISIBLE
+            setOverlayVisible(true)
             return
         }
         val wm = windowManager ?: return
@@ -258,8 +261,47 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             return
         }
 
+        val control = LayoutInflater.from(themed).inflate(R.layout.overlay_controls, null)
+        val controlLp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val savedControlX = Prefs.controlX(this@FloatingWindowService)
+            val savedControlY = Prefs.controlY(this@FloatingWindowService)
+            x = if (savedControlX == Int.MIN_VALUE) {
+                (dm.widthPixels - dp(128)).coerceAtLeast(0)
+            } else {
+                savedControlX.coerceIn(0, (dm.widthPixels - dp(96)).coerceAtLeast(0))
+            }
+            y = if (savedControlY == Int.MIN_VALUE) {
+                dp(40)
+            } else {
+                savedControlY.coerceIn(0, (dm.heightPixels - dp(48)).coerceAtLeast(0))
+            }
+        }
+        try {
+            wm.addView(control, controlLp)
+        } catch (_: Throwable) {
+            try {
+                wm.removeView(view)
+            } catch (_: Throwable) {
+            }
+            toast(getString(R.string.toast_no_overlay_permission))
+            stopSelf()
+            return
+        }
+
         rootView = view
         params = lp
+        controlView = control
+        controlParams = controlLp
+        btnControlMinimize = control.findViewById(R.id.btnControlMinimize)
+        btnControlMaximize = control.findViewById(R.id.btnControlMaximize)
         header = view.findViewById(R.id.header)
         minimizedIcon = view.findViewById(R.id.minimizedIcon)
         analysisIndicator = view.findViewById(R.id.analysisIndicator)
@@ -276,7 +318,6 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvStatus = view.findViewById(R.id.tvStatus)
         btnAnalyze = view.findViewById(R.id.btnAnalyze)
         overlayBody = view.findViewById(R.id.overlayBody)
-        btnMinimize = view.findViewById(R.id.btnMinimize)
         btnUndo = view.findViewById(R.id.btnUndo)
         btnRedo = view.findViewById(R.id.btnRedo)
 
@@ -321,7 +362,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             hideOverlay()
             stopSelf()
         }
-        btnMinimize?.setOnClickListener { toggleMinimize() }
+        btnControlMinimize?.setOnClickListener {
+            if (!minimized) toggleMinimize()
+        }
+        btnControlMaximize?.setOnClickListener {
+            if (minimized) toggleMinimize()
+        }
         btnAnalysisSide?.setOnClickListener {
             val next = when (Prefs.analysisSide(this)) {
                 Prefs.SIDE_BOTH -> Prefs.SIDE_WHITE
@@ -344,8 +390,17 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         view.findViewById<TextView>(R.id.btnScan).setOnClickListener { startScan() }
         view.findViewById<TextView>(R.id.btnQuickScan).setOnClickListener { startQuickScan() }
 
-        setUpDrag(view.findViewById(R.id.header), view, lp)
-        minimizedIcon?.let { setUpDrag(it, view, lp) }
+        setUpDrag(view.findViewById(R.id.header), view, lp) {
+            Prefs.setOverlayPosition(this, lp.x, lp.y)
+        }
+        minimizedIcon?.let {
+            setUpDrag(it, view, lp) {
+                Prefs.setOverlayPosition(this, lp.x, lp.y)
+            }
+        }
+        setUpDrag(control.findViewById(R.id.controlDrag), control, controlLp) {
+            Prefs.setControlPosition(this, controlLp.x, controlLp.y)
+        }
         setAnalysisState(AnalysisState.IDLE)
         applyMinimizedState()
         updateAnalyzeButton()
@@ -353,7 +408,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvEval?.text = "—"
     }
 
-    private fun setUpDrag(handle: View, windowView: View, lp: WindowManager.LayoutParams) {
+    private fun setUpDrag(
+        handle: View,
+        windowView: View,
+        lp: WindowManager.LayoutParams,
+        onMoved: () -> Unit,
+    ) {
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         var startX = 0
         var startY = 0
@@ -377,9 +437,22 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                         moved = true
                     }
                     val dm = resources.displayMetrics
-                    val maxX = (dm.widthPixels - lp.width).coerceAtLeast(0)
-                    val maxY = (dm.heightPixels - if (lp.height > 0) lp.height else dp(80))
-                        .coerceAtLeast(0)
+                    val windowWidth = if (windowView.width > 0) {
+                        windowView.width
+                    } else if (lp.width > 0) {
+                        lp.width
+                    } else {
+                        dp(80)
+                    }
+                    val windowHeight = if (windowView.height > 0) {
+                        windowView.height
+                    } else if (lp.height > 0) {
+                        lp.height
+                    } else {
+                        dp(80)
+                    }
+                    val maxX = (dm.widthPixels - windowWidth).coerceAtLeast(0)
+                    val maxY = (dm.heightPixels - windowHeight).coerceAtLeast(0)
                     lp.x = (startX + (event.rawX - downRawX).toInt()).coerceIn(0, maxX)
                     lp.y = (startY + (event.rawY - downRawY).toInt()).coerceIn(0, maxY)
                     try {
@@ -389,12 +462,12 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    Prefs.setOverlayPosition(this, lp.x, lp.y)
+                    onMoved()
                     if (!moved) handle.performClick()
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    Prefs.setOverlayPosition(this, lp.x, lp.y)
+                    onMoved()
                     true
                 }
                 else -> false
@@ -421,7 +494,6 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             minimizedIcon?.visibility = View.VISIBLE
             lp.width = dp(56)
             lp.height = dp(56)
-            btnMinimize?.text = "+"
         } else {
             root.setBackgroundResource(R.drawable.bg_overlay)
             val pad = dp(10)
@@ -431,7 +503,6 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             minimizedIcon?.visibility = View.GONE
             lp.width = expandedWidth
             lp.height = WindowManager.LayoutParams.WRAP_CONTENT
-            btnMinimize?.text = getString(R.string.btn_minimize)
         }
         if (preserveEdge) {
             lp.x = right - lp.width
@@ -442,6 +513,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         } catch (_: Throwable) {
         }
         applyWindowOpacity()
+        updateControlButtons()
         Prefs.setOverlayPosition(this, lp.x, lp.y)
     }
 
@@ -477,16 +549,34 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         Prefs.setOverlayFlipped(this, boardView?.flipped == true)
     }
 
+    private fun setOverlayVisible(visible: Boolean) {
+        val state = if (visible) View.VISIBLE else View.GONE
+        rootView?.visibility = state
+        controlView?.visibility = state
+    }
+
     private fun hideOverlay() {
         stopQuickScanSession(restoreOverlay = false)
         params?.let { Prefs.setOverlayPosition(this, it.x, it.y) }
-        val view = rootView ?: return
-        try {
-            windowManager?.removeView(view)
-        } catch (_: Throwable) {
+        controlParams?.let { Prefs.setControlPosition(this, it.x, it.y) }
+        rootView?.let {
+            try {
+                windowManager?.removeView(it)
+            } catch (_: Throwable) {
+            }
+        }
+        controlView?.let {
+            try {
+                windowManager?.removeView(it)
+            } catch (_: Throwable) {
+            }
         }
         rootView = null
         params = null
+        controlView = null
+        controlParams = null
+        btnControlMinimize = null
+        btnControlMaximize = null
         header = null
         minimizedIcon = null
         analysisIndicator = null
@@ -501,7 +591,6 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvStatus = null
         btnAnalyze = null
         overlayBody = null
-        btnMinimize = null
         btnUndo = null
         btnRedo = null
     }
@@ -525,7 +614,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             startActivity(intent)
         } catch (_: Throwable) {
             scanInProgress = false
-            rootView?.visibility = View.VISIBLE
+            setOverlayVisible(true)
             handler.removeCallbacks(scanTimeout)
             toast(getString(R.string.scan_start_failed))
         }
@@ -543,7 +632,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
         // Hide only after consent is granted; the overlay stays visible while the
         // system dialog is up, which keeps background activity launch exemptions happy.
-        rootView?.visibility = View.GONE
+        setOverlayVisible(false)
         try {
             startInForeground(true)
         } catch (_: Throwable) {
@@ -691,7 +780,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         handler.removeCallbacks(quickScanTimeout)
         handler.postDelayed(quickScanTimeout, QUICK_SCAN_TIMEOUT_MS)
         session.discardPending()
-        rootView?.visibility = View.GONE
+        setOverlayVisible(false)
         updateStatus(getString(R.string.quick_scan_running))
         handler.postDelayed({
             if (!quickScanInProgress) return@postDelayed
@@ -700,7 +789,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     private fun onQuickScanCaptured(bitmap: Bitmap?) {
-        rootView?.visibility = View.VISIBLE
+        setOverlayVisible(true)
         handler.removeCallbacks(quickScanTimeout)
         quickScanInProgress = false
         if (bitmap == null) {
@@ -793,7 +882,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
 
         toast(getString(R.string.quick_scan_review))
-        rootView?.visibility = View.GONE
+        setOverlayVisible(false)
         try {
             startActivity(
                 Intent(this, PositionEditorActivity::class.java)
@@ -803,7 +892,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
             )
         } catch (_: Throwable) {
-            rootView?.visibility = View.VISIBLE
+            setOverlayVisible(true)
             toast(getString(R.string.scan_start_failed))
         }
     }
@@ -895,7 +984,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         if (rootView == null) {
             showOverlay()
         } else {
-            rootView?.visibility = View.VISIBLE
+            setOverlayVisible(true)
         }
         if (showToast) toast(getString(R.string.scan_cancelled))
     }
@@ -1103,6 +1192,13 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             getString(R.string.analysis_side_short, sideModeShortName())
         btnAnalysisSide?.contentDescription =
             getString(R.string.analysis_side_desc, sideModeName())
+    }
+
+    private fun updateControlButtons() {
+        btnControlMinimize?.isEnabled = !minimized
+        btnControlMinimize?.alpha = if (minimized) 0.35f else 1f
+        btnControlMaximize?.isEnabled = minimized
+        btnControlMaximize?.alpha = if (minimized) 1f else 0.35f
     }
 
     private fun isAnalysisSideAllowed(): Boolean {

@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 2.2 (versionCode 15)
+- Versi: 2.3 (versionCode 16)
 - Ukuran: ~3.7 MB
-- SHA-256: `707e30028548d72e1f0cecda124fbf70525f1a3cb0f721766c6e2fd76d38fffa`
+- SHA-256: `61c7b9f9bd54623061c3c69add85dc17e20f5c3f026a7e9921f13913ab10475e`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install
@@ -49,6 +49,9 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
   "menunggu giliran". Mode ini juga berlaku untuk tombol Analisa manual.
 - **Opacity jendela** diatur lewat slider 30–100% di layar utama dan langsung
   berlaku saat jendela terbuka. Ikon minimize tetap 100% agar mudah terlihat.
+- **Kontrol terpisah**: pill kecil berisi tombol minimize dan maximize melayang
+  terpisah dari papan. Pill ini bisa digeser sendiri, tetap terlihat saat papan
+  di-minimize, dan tombol minimize di header papan sudah dihapus.
 - Model mengenali papan dengan **putih di bawah**. Untuk papan hitam di bawah,
   koreksi di editor.
 - **Undo/redo** tersedia di overlay dan editor koreksi; riwayat ikut membatalkan

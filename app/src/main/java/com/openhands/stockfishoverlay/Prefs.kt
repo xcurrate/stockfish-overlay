@@ -18,6 +18,8 @@ object Prefs {
     private const val KEY_SCAN_CORNERS = "scan_corners"
     private const val KEY_OVERLAY_X = "overlay_x"
     private const val KEY_OVERLAY_Y = "overlay_y"
+    private const val KEY_CONTROL_X = "control_x"
+    private const val KEY_CONTROL_Y = "control_y"
     private const val KEY_OVERLAY_MINIMIZED = "overlay_minimized"
     private const val KEY_OVERLAY_FLIPPED = "overlay_flipped"
     private const val KEY_LAYOUT_VERSION = "overlay_layout_version"
@@ -72,6 +74,14 @@ object Prefs {
 
     fun setOverlayPosition(c: Context, x: Int, y: Int) {
         sp(c).edit().putInt(KEY_OVERLAY_X, x).putInt(KEY_OVERLAY_Y, y).apply()
+    }
+
+    fun controlX(c: Context): Int = sp(c).getInt(KEY_CONTROL_X, Int.MIN_VALUE)
+
+    fun controlY(c: Context): Int = sp(c).getInt(KEY_CONTROL_Y, Int.MIN_VALUE)
+
+    fun setControlPosition(c: Context, x: Int, y: Int) {
+        sp(c).edit().putInt(KEY_CONTROL_X, x).putInt(KEY_CONTROL_Y, y).apply()
     }
 
     fun overlayMinimized(c: Context): Boolean = sp(c).getBoolean(KEY_OVERLAY_MINIMIZED, false)
