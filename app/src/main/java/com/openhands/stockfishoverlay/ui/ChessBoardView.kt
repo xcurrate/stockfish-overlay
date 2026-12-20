@@ -16,6 +16,7 @@ import com.github.bhlangonijr.chesslib.Rank
 import com.github.bhlangonijr.chesslib.Side
 import com.github.bhlangonijr.chesslib.Square
 import com.github.bhlangonijr.chesslib.move.Move
+import com.openhands.stockfishoverlay.engine.UciMoveResolver
 import kotlin.math.sqrt
 
 /**
@@ -151,6 +152,11 @@ class ChessBoardView @JvmOverloads constructor(
         bestTo = null
         predictionArrows = emptyList()
         invalidate()
+    }
+
+    fun playUci(uci: String): Boolean {
+        val move = UciMoveResolver.resolve(board, uci) ?: return false
+        return performMove(move)
     }
 
     fun undo() {
@@ -356,13 +362,13 @@ class ChessBoardView @JvmOverloads constructor(
         return true
     }
 
-    private fun performMove(move: Move) {
-        if (board.doMove(move)) {
-            lastMove = move
-            clearSelection()
-            clearBestMove()
-            onPositionChanged?.invoke(board)
-        }
+    private fun performMove(move: Move): Boolean {
+        if (!board.doMove(move)) return false
+        lastMove = move
+        clearSelection()
+        clearBestMove()
+        onPositionChanged?.invoke(board)
+        return true
     }
 
     private fun squareAt(x: Float, y: Float): Square? {

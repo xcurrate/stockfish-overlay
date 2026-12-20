@@ -116,9 +116,11 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private val redoStack = ArrayDeque<String>()
     private var currentPositionFen: String? = null
     private var lastInfo: EngineInfo? = null
+    private var bestMoveUci: String? = null
     private var suppressHistory = false
     private var btnUndo: TextView? = null
     private var btnRedo: TextView? = null
+    private var btnApplyBest: TextView? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -314,6 +316,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         overlayBody = view.findViewById(R.id.overlayBody)
         btnUndo = view.findViewById(R.id.btnUndo)
         btnRedo = view.findViewById(R.id.btnRedo)
+        btnApplyBest = view.findViewById(R.id.btnApplyBest)
 
         minimized = Prefs.overlayMinimized(this)
         Prefs.setOverlayLayoutVersion(this, Prefs.LAYOUT_VERSION)
@@ -322,6 +325,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         currentPositionFen = boardView?.currentFen()
         analyzedFen = null
         lastInfo = null
+        bestMoveUci = null
         undoStack.clear()
         redoStack.clear()
         btnUndo?.setOnClickListener { undoPosition() }
@@ -368,6 +372,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
                 analyzeNow()
             }
         }
+        btnApplyBest?.setOnClickListener { applyBestMoveNow() }
         view.findViewById<TextView>(R.id.btnScan).setOnClickListener { startScan() }
         view.findViewById<TextView>(R.id.btnQuickScan).setOnClickListener { startQuickScan() }
 
@@ -380,6 +385,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         setAnalysisState(AnalysisState.IDLE)
         applyMinimizedState()
         updateAnalyzeButton()
+        updateApplyBestButton()
         updateStatus(getString(R.string.status_idle))
         tvEval?.text = "—"
     }
@@ -590,6 +596,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         overlayBody = null
         btnUndo = null
         btnRedo = null
+        btnApplyBest = null
+        bestMoveUci = null
     }
 
     // ---------------------------------------------------------------- screen scan
@@ -1058,6 +1066,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         val fen = board.currentFen()
         analyzedFen = fen
         lastInfo = null
+        bestMoveUci = null
         board.clearBestMove()
         tvPv?.text = ""
         if (Prefs.predictionEnabled(this)) {
@@ -1074,6 +1083,7 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         analyzing = true
         setAnalysisState(AnalysisState.RUNNING)
         updateAnalyzeButton()
+        updateApplyBestButton()
         updateStatus(getString(R.string.status_thinking))
     }
 
@@ -1090,7 +1100,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         currentPositionFen = fen
         analyzedFen = null
         lastInfo = null
+        bestMoveUci = null
         updateHistoryButtons()
+        updateApplyBestButton()
 
         tvEval?.text = "—"
         tvPv?.text = ""
@@ -1202,6 +1214,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private fun clearAnalysisDisplay() {
         analyzedFen = null
         lastInfo = null
+        bestMoveUci = null
+        updateApplyBestButton()
         tvEval?.text = "—"
         tvPv?.text = ""
         val prediction = Prefs.predictionEnabled(this)
@@ -1218,6 +1232,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         if (analyzing) {
             pendingAnalyze = allowed && auto
             analyzedFen = null
+            bestMoveUci = null
+            updateApplyBestButton()
             engine.stop()
         } else {
             pendingAnalyze = false
@@ -1314,6 +1330,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     }
 
     private fun renderInfo(info: EngineInfo, board: ChessBoardView, fen: String) {
+        bestMoveUci = info.pv.firstOrNull()
+        updateApplyBestButton()
         val score = info.scoreText(board.whiteToMove())
         val nodes = String.format(Locale.US, "%,d", info.nodes)
         tvEval?.text = getString(R.string.eval_line, score, info.depth, nodes)
@@ -1353,16 +1371,23 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             updateAnalyzeButton()
             if (!isAnalysisSideAllowed()) {
                 pendingAnalyze = false
+                bestMoveUci = null
+                board?.clearBestMove()
+                updateApplyBestButton()
                 setAnalysisState(AnalysisState.IDLE)
                 updateStatus(getString(R.string.status_waiting_side, sideModeName()))
                 return@post
             }
             if (move.isNotEmpty() && move != "(none)" && board != null && wasCurrent) {
+                bestMoveUci = move
                 if (!board.hasPredictionArrows()) applyBestMove(move)
                 updateStatus("Langkah terbaik: $move")
             } else {
+                bestMoveUci = null
+                board?.clearBestMove()
                 updateStatus(getString(R.string.status_idle))
             }
+            updateApplyBestButton()
             if (pendingAnalyze) {
                 pendingAnalyze = false
                 doAnalyze()
@@ -1384,8 +1409,28 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         }
     }
 
+    private fun applyBestMoveNow() {
+        val board = boardView ?: return
+        val uci = bestMoveUci ?: return
+        if (analyzedFen != board.currentFen()) {
+            bestMoveUci = null
+            board.clearBestMove()
+            updateApplyBestButton()
+            return
+        }
+        if (!board.playUci(uci)) {
+            toast(getString(R.string.toast_best_move_failed))
+            bestMoveUci = null
+            board.clearBestMove()
+            updateApplyBestButton()
+        }
+    }
+
     override fun onError(message: String) {
         handler.post {
+            bestMoveUci = null
+            boardView?.clearBestMove()
+            updateApplyBestButton()
             setAnalysisState(AnalysisState.ERROR)
             updateStatus(message)
             toast(message)
@@ -1398,6 +1443,8 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             engineReady = false
             configured = false
             analyzing = false
+            bestMoveUci = null
+            updateApplyBestButton()
             setAnalysisState(AnalysisState.ERROR)
             boardView?.clearBestMove()
             updateAnalyzeButton()
@@ -1429,6 +1476,19 @@ class FloatingWindowService : Service(), UciEngine.Listener {
 
     private fun updateAnalyzeButton() {
         btnAnalyze?.text = getString(if (analyzing) R.string.btn_stop else R.string.btn_analyze)
+    }
+
+    private fun updateApplyBestButton() {
+        val board = boardView
+        val uci = bestMoveUci
+        val available = board != null && uci != null && analyzedFen == board.currentFen()
+        btnApplyBest?.isEnabled = available
+        btnApplyBest?.alpha = if (available) 1f else 0.4f
+        btnApplyBest?.text = if (available && uci != null) {
+            getString(R.string.btn_apply_best_move, uci)
+        } else {
+            getString(R.string.btn_apply_best)
+        }
     }
 
     private fun updateStatus(text: String) {

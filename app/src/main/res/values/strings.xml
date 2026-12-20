@@ -40,7 +40,10 @@
     <string name="btn_undo">↶ Undo</string>
     <string name="btn_redo">↷ Redo</string>
     <string name="btn_analyze">Analisa</string>
+    <string name="btn_apply_best">Terapkan langkah terbaik</string>
+    <string name="btn_apply_best_move">Terapkan %1$s</string>
     <string name="btn_stop">Stop</string>
+    <string name="toast_best_move_failed">Langkah terbaik tidak bisa diterapkan</string>
     <string name="btn_close">✕</string>
     <string name="btn_close_label">Tutup</string>
     <string name="btn_close_desc">Tutup jendela melayang</string>

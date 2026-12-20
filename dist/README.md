@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 2.4 (versionCode 17)
+- Versi: 2.5 (versionCode 18)
 - Ukuran: ~3.7 MB
-- SHA-256: `bb1114b6e66d94935a91b6b56d2cb6fd6b1f9dda541ed9d0c3d672dffa0501f3`
+- SHA-256: `f477dd56714caa9e22567e77eb417463b7afd4ec5b46537cb573b0c8f7d7cdba`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install
@@ -32,16 +32,14 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
   sama, lalu langsung mengenali dan menerapkan posisi. Kalau keyakinan rendah,
   editor koreksi dibuka. Tombol **Putih/Hitam** di samping *Scan cepat* memilih
   giliran yang disimpan ke FEN; pilihan ini juga diteruskan ke editor.
-- **Tata letak jendela terakhir** (posisi, minimize, dan orientasi papan) disimpan
-  dan dipulihkan saat overlay ditampilkan lagi.
-- Saat di-minimize, overlay berubah menjadi **ikon bulat 56 dp** dengan simbol
-  kuda catur. Ketuk ikon untuk membuka lagi; geser ikon untuk memindahkannya.
-  Ikon mengikuti sisi kanan jendela, jadi tetap dekat tombol minimize di kanan
-  atas dan nyaman untuk tangan kanan. Posisi minimize lama dari versi sebelumnya
-  otomatis digeser ke sisi kanan sekali saat pertama kali dibuka.
+- **Tata letak jendela terakhir** (posisi papan, posisi ikon, status tampil, dan
+  orientasi papan) disimpan dan dipulihkan saat overlay ditampilkan lagi.
+- **Ikon lingkaran sebagai toggle**: ikon bulat 56 dp dengan simbol kuda selalu
+  terlihat selama overlay aktif. Ketuk untuk menyembunyikan papan, ketuk lagi
+  untuk menampilkannya di posisi terakhir. Geser ikon untuk memindahkannya;
+  posisi ikon tidak mengubah posisi papan.
 - Titik kecil di sudut ikon menunjukkan status analisa: **abu-abu** = belum
   analisa, **kuning** = sedang analisa, **hijau** = selesai, **merah** = error.
-  Jadi saat jendela di-minimize, warna hijau berarti analisa sudah selesai.
 - **Mode analisa** bisa dipilih lewat tombol di layar utama atau chip
   **Mode: ...** di baris status overlay: **Kedua pihak**, **Putih saja**, atau
   **Hitam saja**. Jika memilih satu pihak, Stockfish hanya menganalisa saat
@@ -49,9 +47,11 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
   "menunggu giliran". Mode ini juga berlaku untuk tombol Analisa manual.
 - **Opacity jendela** diatur lewat slider 30–100% di layar utama dan langsung
   berlaku saat jendela terbuka. Ikon lingkaran tetap 100% agar mudah terlihat.
-- **Ikon lingkaran sebagai toggle**: ikon kuda di lingkaran sekarang selalu
-  terlihat dan menjadi tombol buka/tutup papan. Klik sekali = sembunyikan papan
-  (1), klik lagi = tampilkan papan (0).
+- **Terapkan langkah terbaik**: setelah analisa menghasilkan langkah, tombol
+  **Terapkan e2e4** (atau langkah yang sedang dianalisa) aktif di bawah tombol
+  Analisa. Ketuk tombol itu untuk menjalankan langkah Stockfish langsung di
+  papan tanpa menggeser bidak. Promosi ikut terbaca dari notasi UCI, misalnya
+  `e7e8q`. Tombol nonaktif saat posisi berubah atau belum ada hasil analisa.
 - **Posisi terpisah**: ikon lingkaran bisa digeser sendiri tanpa menggeser
   papan. Papan selalu kembali ke posisi terakhir saat ditampilkan lagi.
 - Model mengenali papan dengan **putih di bawah**. Untuk papan hitam di bawah,
