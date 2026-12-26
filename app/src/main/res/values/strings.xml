@@ -25,6 +25,10 @@
     <string name="mode_white">Putih</string>
     <string name="mode_black">Hitam</string>
     <string name="mode_both_short">Kedua</string>
+    <string name="mode_both_button">Keduanya</string>
+    <string name="analysis_side_white_desc">Analisa hanya saat giliran Putih</string>
+    <string name="analysis_side_black_desc">Analisa hanya saat giliran Hitam</string>
+    <string name="analysis_side_both_desc">Analisa kedua pihak</string>
     <string name="analysis_side_button">Mode analisa: %1$s</string>
     <string name="analysis_side_short">Mode: %1$s</string>
     <string name="analysis_side_desc">Mode analisa: %1$s. Ketuk untuk mengganti.</string>

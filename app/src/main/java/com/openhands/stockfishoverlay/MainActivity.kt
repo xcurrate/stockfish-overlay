@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,7 +29,9 @@ class MainActivity : Activity() {
     private lateinit var sbHash: SeekBar
     private lateinit var sbOpacity: SeekBar
     private lateinit var cbAuto: CheckBox
-    private lateinit var btnAnalysisSide: Button
+    private lateinit var btnSideWhite: Button
+    private lateinit var btnSideBlack: Button
+    private lateinit var btnSideBoth: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,7 +47,9 @@ class MainActivity : Activity() {
         sbHash = findViewById(R.id.sbHash)
         sbOpacity = findViewById(R.id.sbOpacity)
         cbAuto = findViewById(R.id.cbAuto)
-        btnAnalysisSide = findViewById(R.id.btnAnalysisSide)
+        btnSideWhite = findViewById(R.id.btnSideWhite)
+        btnSideBlack = findViewById(R.id.btnSideBlack)
+        btnSideBoth = findViewById(R.id.btnSideBoth)
 
         sbDepth.max = Prefs.MAX_DEPTH - Prefs.MIN_DEPTH
         sbDepth.progress = Prefs.depth(this) - Prefs.MIN_DEPTH
@@ -61,16 +66,9 @@ class MainActivity : Activity() {
         onSeek(sbHash) { Prefs.setHash(this, Prefs.HASH_STEPS[it]) }
         onSeek(sbOpacity) { Prefs.setOpacity(this, it + Prefs.MIN_OPACITY) }
         cbAuto.setOnCheckedChangeListener { _, checked -> Prefs.setAutoAnalyze(this, checked) }
-        btnAnalysisSide.setOnClickListener {
-            val next = when (Prefs.analysisSide(this)) {
-                Prefs.SIDE_BOTH -> Prefs.SIDE_WHITE
-                Prefs.SIDE_WHITE -> Prefs.SIDE_BLACK
-                else -> Prefs.SIDE_BOTH
-            }
-            Prefs.setAnalysisSide(this, next)
-            updateLabels()
-            toast(getString(R.string.analysis_side_changed, analysisSideName()))
-        }
+        btnSideWhite.setOnClickListener { chooseAnalysisSide(Prefs.SIDE_WHITE) }
+        btnSideBlack.setOnClickListener { chooseAnalysisSide(Prefs.SIDE_BLACK) }
+        btnSideBoth.setOnClickListener { chooseAnalysisSide(Prefs.SIDE_BOTH) }
 
         findViewById<Button>(R.id.btnShow).setOnClickListener { startOverlay() }
         findViewById<Button>(R.id.btnHide).setOnClickListener {
@@ -116,7 +114,22 @@ class MainActivity : Activity() {
         tvThreads.text = getString(R.string.threads_label, Prefs.threads(this))
         tvHash.text = getString(R.string.hash_label, Prefs.HASH_STEPS[sbHash.progress])
         tvOpacity.text = getString(R.string.opacity_label, Prefs.opacity(this))
-        btnAnalysisSide.text = getString(R.string.analysis_side_button, analysisSideName())
+        val mode = Prefs.analysisSide(this)
+        styleAnalysisSideButton(btnSideWhite, mode == Prefs.SIDE_WHITE)
+        styleAnalysisSideButton(btnSideBlack, mode == Prefs.SIDE_BLACK)
+        styleAnalysisSideButton(btnSideBoth, mode == Prefs.SIDE_BOTH)
+    }
+
+    private fun chooseAnalysisSide(mode: Int) {
+        if (Prefs.analysisSide(this) == mode) return
+        Prefs.setAnalysisSide(this, mode)
+        updateLabels()
+        toast(getString(R.string.analysis_side_changed, analysisSideName()))
+    }
+
+    private fun styleAnalysisSideButton(button: Button, selected: Boolean) {
+        button.alpha = if (selected) 1f else 0.55f
+        button.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
     }
 
     private fun analysisSideName(): String = getString(

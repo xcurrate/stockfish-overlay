@@ -3,9 +3,9 @@
 `StockfishOverlay-arm64-debug.apk` sudah berisi engine Stockfish 11 (arm64) dan
 siap dipasang di HP Android 8.0+ (arm64-v8a).
 
-- Versi: 2.5 (versionCode 18)
+- Versi: 2.6 (versionCode 19)
 - Ukuran: ~3.7 MB
-- SHA-256: `f477dd56714caa9e22567e77eb417463b7afd4ec5b46537cb573b0c8f7d7cdba`
+- SHA-256: `0fad71f24c20539831c2947b21d921d3774c6f7ae73261591ea2388ac40dd48d`
 - Ditandatangani dengan debug key (untuk pemakaian pribadi/sideload, bukan Play Store).
 
 ## Cara install
@@ -40,11 +40,11 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
   posisi ikon tidak mengubah posisi papan.
 - Titik kecil di sudut ikon menunjukkan status analisa: **abu-abu** = belum
   analisa, **kuning** = sedang analisa, **hijau** = selesai, **merah** = error.
-- **Mode analisa** bisa dipilih lewat tombol di layar utama atau chip
-  **Mode: ...** di baris status overlay: **Kedua pihak**, **Putih saja**, atau
-  **Hitam saja**. Jika memilih satu pihak, Stockfish hanya menganalisa saat
-  giliran pihak itu; giliran lawan dilewati dan status menampilkan
-  "menunggu giliran". Mode ini juga berlaku untuk tombol Analisa manual.
+- **Mode analisa** memakai tiga tombol terpisah: **Putih**, **Hitam**, dan
+  **Keduanya**. Tombol yang aktif ditandai hijau. Pilihan ini ada di overlay dan
+  layar utama. Jika memilih satu pihak, Stockfish hanya menganalisa saat giliran
+  pihak itu; giliran lawan dilewati dan status menampilkan "menunggu giliran".
+  Mode ini juga berlaku untuk tombol Analisa manual.
 - **Opacity jendela** diatur lewat slider 30–100% di layar utama dan langsung
   berlaku saat jendela terbuka. Ikon lingkaran tetap 100% agar mudah terlihat.
 - **Terapkan langkah terbaik**: setelah analisa menghasilkan langkah, tombol
@@ -52,6 +52,7 @@ siap dipasang di HP Android 8.0+ (arm64-v8a).
   Analisa. Ketuk tombol itu untuk menjalankan langkah Stockfish langsung di
   papan tanpa menggeser bidak. Promosi ikut terbaca dari notasi UCI, misalnya
   `e7e8q`. Tombol nonaktif saat posisi berubah atau belum ada hasil analisa.
+  Tombol **Analisa** dan **Terapkan** berada di atas tombol **Undo/Redo**.
 - **Posisi terpisah**: ikon lingkaran bisa digeser sendiri tanpa menggeser
   papan. Papan selalu kembali ke posisi terakhir saat ditampilkan lagi.
 - Model mengenali papan dengan **putih di bawah**. Untuk papan hitam di bawah,

@@ -165,12 +165,37 @@
             android:textColor="#333333"
             android:textSize="13sp" />
 
-        <Button
-            android:id="@+id/btnAnalysisSide"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="@string/analysis_side_button" />
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSideWhite"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:text="@string/mode_white" />
+
+            <Button
+                android:id="@+id/btnSideBlack"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:text="@string/mode_black" />
+
+            <Button
+                android:id="@+id/btnSideBoth"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:text="@string/mode_both_button" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"

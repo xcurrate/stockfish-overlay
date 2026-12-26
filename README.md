@@ -31,8 +31,11 @@ Berbeda dari DroidFish yang berupa aplikasi penuh, aplikasi ini fokus pada satu 
 - Salin FEN posisi saat ini, balik papan, reset ke posisi awal, toggle papan
   lewat ikon lingkaran, terapkan langkah terbaik Stockfish langsung ke papan,
   dan tutup.
+- **Mode analisa** memakai tombol terpisah **Putih**, **Hitam**, dan
+  **Keduanya** di overlay maupun layar utama.
 - **Undo/redo**: batalkan atau ulangi langkah, hasil scan, tempel FEN, dan reset.
   Tombol ↶/↷ tersedia di overlay dan di editor koreksi; riwayat disimpan per sesi.
+  Tombol Analisa dan Terapkan berada di atas Undo/Redo.
 - Pengaturan depth, jumlah thread, dan ukuran hash tabel.
 - Analisa otomatis setiap posisi berubah (bisa dimatikan).
 

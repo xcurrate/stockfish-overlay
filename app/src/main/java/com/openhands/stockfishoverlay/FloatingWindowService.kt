@@ -100,7 +100,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
     private var tvPrediction: TextView? = null
     private var btnPredictionToggle: TextView? = null
     private var btnQuickSide: TextView? = null
-    private var btnAnalysisSide: TextView? = null
+    private var btnSideWhite: TextView? = null
+    private var btnSideBlack: TextView? = null
+    private var btnSideBoth: TextView? = null
     private var tvStatus: TextView? = null
     private var btnAnalyze: TextView? = null
     private var overlayBody: View? = null
@@ -310,7 +312,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvPrediction = view.findViewById(R.id.tvPrediction)
         btnPredictionToggle = view.findViewById(R.id.btnPredictionToggle)
         btnQuickSide = view.findViewById(R.id.btnQuickSide)
-        btnAnalysisSide = view.findViewById(R.id.btnAnalysisSide)
+        btnSideWhite = view.findViewById(R.id.btnSideWhite)
+        btnSideBlack = view.findViewById(R.id.btnSideBlack)
+        btnSideBoth = view.findViewById(R.id.btnSideBoth)
         tvStatus = view.findViewById(R.id.tvStatus)
         btnAnalyze = view.findViewById(R.id.btnAnalyze)
         overlayBody = view.findViewById(R.id.overlayBody)
@@ -356,15 +360,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
             stopSelf()
         }
         icon.setOnClickListener { toggleMinimize() }
-        btnAnalysisSide?.setOnClickListener {
-            val next = when (Prefs.analysisSide(this)) {
-                Prefs.SIDE_BOTH -> Prefs.SIDE_WHITE
-                Prefs.SIDE_WHITE -> Prefs.SIDE_BLACK
-                else -> Prefs.SIDE_BOTH
-            }
-            Prefs.setAnalysisSide(this, next)
-            updateAnalysisSideButton()
-        }
+        btnSideWhite?.setOnClickListener { chooseAnalysisSide(Prefs.SIDE_WHITE) }
+        btnSideBlack?.setOnClickListener { chooseAnalysisSide(Prefs.SIDE_BLACK) }
+        btnSideBoth?.setOnClickListener { chooseAnalysisSide(Prefs.SIDE_BOTH) }
         btnAnalyze?.setOnClickListener {
             if (analyzing) {
                 engine.stop()
@@ -590,7 +588,9 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         tvPrediction = null
         btnPredictionToggle = null
         btnQuickSide = null
-        btnAnalysisSide = null
+        btnSideWhite = null
+        btnSideBlack = null
+        btnSideBoth = null
         tvStatus = null
         btnAnalyze = null
         overlayBody = null
@@ -1188,19 +1188,27 @@ class FloatingWindowService : Service(), UciEngine.Listener {
         },
     )
 
-    private fun sideModeShortName(): String = getString(
-        when (Prefs.analysisSide(this)) {
-            Prefs.SIDE_WHITE -> R.string.mode_white
-            Prefs.SIDE_BLACK -> R.string.mode_black
-            else -> R.string.mode_both_short
-        },
-    )
+    private fun chooseAnalysisSide(mode: Int) {
+        if (Prefs.analysisSide(this) == mode) return
+        Prefs.setAnalysisSide(this, mode)
+        updateAnalysisSideButton()
+    }
 
     private fun updateAnalysisSideButton() {
-        btnAnalysisSide?.text =
-            getString(R.string.analysis_side_short, sideModeShortName())
-        btnAnalysisSide?.contentDescription =
-            getString(R.string.analysis_side_desc, sideModeName())
+        val mode = Prefs.analysisSide(this)
+        styleAnalysisSideButton(btnSideWhite, mode == Prefs.SIDE_WHITE)
+        styleAnalysisSideButton(btnSideBlack, mode == Prefs.SIDE_BLACK)
+        styleAnalysisSideButton(btnSideBoth, mode == Prefs.SIDE_BOTH)
+    }
+
+    private fun styleAnalysisSideButton(button: TextView?, selected: Boolean) {
+        button ?: return
+        button.setBackgroundResource(
+            if (selected) R.drawable.bg_chip_primary else R.drawable.bg_chip,
+        )
+        button.setTextColor(
+            getColor(if (selected) android.R.color.white else R.color.overlay_text),
+        )
     }
 
     private fun isAnalysisSideAllowed(): Boolean {
